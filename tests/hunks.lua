@@ -66,6 +66,40 @@ local function action(name, opts)
     name .. " timeout"
   )
 end
+local reloaded_hunks
+local reload_listener = api.nvim_create_autocmd("User", {
+  pattern = "GitToolsUpdate",
+  callback = function(event)
+    if event.data.buf == buf then
+      reloaded_hunks = buffer.get_hunks(buf)
+    end
+  end,
+})
+local function reload(lines, command, changed_line)
+  reloaded_hunks = nil
+  assert(vim.fn.writefile(lines, path) == 0)
+  vim.cmd(command)
+  assert(
+    vim.wait(5000, function()
+      if not reloaded_hunks then
+        return false
+      end
+      if changed_line then
+        return #reloaded_hunks == 1 and reloaded_hunks[1].new_start == changed_line
+      end
+      return #reloaded_hunks == 0
+    end, 5),
+    command .. " must publish the Git hunks for the reloaded buffer"
+  )
+end
+local autoread = vim.o.autoread
+vim.o.autoread = true
+reload({ "FIRST", "two", "three", "four", "five" }, "edit", 1)
+reload({ "one", "two", "THIRD LINE", "four", "five" }, "checktime", 3)
+reload({ "one", "two", "three", "four", "five" }, "edit")
+vim.o.autoread = autoread
+api.nvim_del_autocmd(reload_listener)
+
 api.nvim_buf_set_lines(buf, 0, 2, false, { "ONE", "TWO" })
 local state = ready()
 assert(#state.hunks == 1 and state.summary.changed == 2)

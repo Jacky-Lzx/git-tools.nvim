@@ -368,15 +368,19 @@ function M.attach(buf)
   end
   local s = { buf = buf, name = api.nvim_buf_get_name(buf), hunks = {}, overlay = false }
   M.states[buf] = s
+  local function schedule_update()
+    if M.states[buf] ~= s then
+      return true
+    end
+    M.schedule(buf)
+  end
   api.nvim_buf_attach(buf, false, {
-    on_lines = function()
-      if M.states[buf] ~= s then
-        return true
-      end
-      M.schedule(buf)
-    end,
+    on_lines = schedule_update,
+    on_reload = schedule_update,
     on_detach = function()
-      M.detach(buf)
+      if M.states[buf] == s then
+        M.detach(buf)
+      end
     end,
   })
   M.refresh(buf)
