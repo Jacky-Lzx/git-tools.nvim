@@ -168,6 +168,7 @@ end
 
 function M.blame(opts, callback)
   opts = vim.tbl_extend("force", {}, opts or {})
+
   local buf = opts.buf or vim.api.nvim_get_current_buf()
   local path = opts.path or vim.api.nvim_buf_get_name(buf)
   local win = vim.api.nvim_get_current_win()
@@ -178,27 +179,33 @@ function M.blame(opts, callback)
     contents = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
       .. (vim.bo[buf].endofline and "\n" or "")
   end
+
   local task = git.task()
   git.discover(task, vim.tbl_extend("force", opts, { buf = buf }), function(err, repo)
     if err then
       (callback or git.notify)(err)
       return
     end
+
     local relative, path_err = git.path(repo, path)
     if path_err then
       (callback or git.notify)(path_err)
       return
     end
+
     local args = { "blame", "--line-porcelain", "-L", range[1] .. "," .. range[2] }
     if contents then
       vim.list_extend(args, { "--contents", "-" })
     end
+
     vim.list_extend(args, { "--", relative })
+
     git.run(task, repo.root, args, function(blame_err, output)
       if blame_err then
         (callback or git.notify)(blame_err)
         return
       end
+
       local items, item = {}, nil
       for _, line in ipairs(git.lines(output)) do
         local sha, original, final = line:match("^(%x+) (%d+) (%d+)")
@@ -214,11 +221,13 @@ function M.blame(opts, callback)
           end
         end
       end
+
       for _, entry in ipairs(items) do
         entry.uncommitted = entry.sha:match("^0+$") ~= nil
         entry.text =
           string.format("%d %s %s  %s", entry.lnum, entry.sha:sub(1, 10), entry.author or "", entry.summary or "")
       end
+
       if callback then
         callback(nil, items)
         return
@@ -237,6 +246,7 @@ function M.blame(opts, callback)
         git.notify("Install selection-tools.nvim to inspect blame")
         return
       end
+
       selection.open({
         prompt = "Git blame",
         components = require("git_tools.picker_components").for_kind("blame"),
@@ -272,6 +282,7 @@ function M.blame(opts, callback)
       })
     end, { stdin = contents })
   end)
+
   return task
 end
 
