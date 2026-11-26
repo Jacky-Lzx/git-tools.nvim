@@ -236,6 +236,7 @@ function M.preview(opts)
     local view = require("base_tools.float").open({
       buf = buf,
       enter = true,
+      keymap_scope = "buffer",
       config = {
         relative = "cursor",
         row = 1,

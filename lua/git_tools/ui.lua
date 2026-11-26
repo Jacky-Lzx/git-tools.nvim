@@ -125,6 +125,7 @@ function M.preview_float(item, provider, labels, on_confirm)
   local view = require("base_tools.preview").open({
     config = vim.tbl_extend("force", geometry(1), { style = "minimal", border = "rounded" }),
     buf_options = { bufhidden = "hide", swapfile = false },
+    keymap_scope = "buffer",
     border_labels = labels,
     scrollbar = true,
     enter = true,
