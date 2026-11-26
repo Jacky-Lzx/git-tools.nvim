@@ -78,14 +78,18 @@ function M.query(task, repo, opts, callback)
   end
 end
 
-function M.patch(task, item, callback)
+local function commit_patch(task, item, format, callback)
   local args =
-    { "show", "--format=fuller", "--no-ext-diff", "--no-textconv", "--no-color", "--full-index", item.sha, "--" }
+    { "show", "--format=" .. format, "--no-ext-diff", "--no-textconv", "--no-color", "--full-index", item.sha, "--" }
   -- A followed file can have a different historical name. Preview the complete
   -- commit rather than filtering it with the current filename and hiding data.
   git.run(task, item.root, args, function(err, output)
     callback(err, git.lines(output))
   end)
+end
+
+function M.patch(task, item, callback)
+  commit_patch(task, item, "fuller", callback)
 end
 
 function M.show(item)
@@ -130,11 +134,45 @@ function M.open(opts)
   )
 end
 
+local function blame_preview(opts)
+  local patch = ui.preview(function(task, entry, done)
+    commit_patch(task, entry, "", done)
+  end, opts)
+  return function(ctx)
+    local entry = ctx.item
+    if entry.uncommitted then
+      ctx.set_lines({ entry.code or "" }, vim.filetype.match({ filename = entry.path }))
+      return
+    end
+    return patch(ctx)
+  end
+end
+
+local function show_blame(item, preview)
+  local label = require("base_tools.label")
+  local summary = item.uncommitted and "Uncommitted change" or item.summary
+  local title = summary and summary ~= "" and vim.fn.strtrans(summary) or "Git blame"
+  local labels = {
+    top = { left = { { " " .. title .. " ", "FloatTitle" } } },
+    bottom = { left = label.path((" %s:%d "):format(item.path, item.lnum)) },
+  }
+  if not item.uncommitted then
+    local time = tonumber(item["author-time"])
+    local author = vim.fn.strtrans(item.author or "")
+    local credit = time and author .. " · " .. os.date("%Y-%m-%d", time) or author
+    labels.top.right = { { " " .. item.sha:sub(1, 10) .. " ", "Comment" } }
+    labels.bottom.right = { { " " .. credit .. " ", "Comment" } }
+  end
+  ui.preview_float(item, preview, labels, not item.uncommitted and M.show or nil)
+end
+
 function M.blame(opts, callback)
   opts = vim.tbl_extend("force", {}, opts or {})
   local buf = opts.buf or vim.api.nvim_get_current_buf()
   local path = opts.path or vim.api.nvim_buf_get_name(buf)
-  local range = opts.range or { vim.api.nvim_win_get_cursor(0)[1], vim.api.nvim_win_get_cursor(0)[1] }
+  local win = vim.api.nvim_get_current_win()
+  local line = vim.api.nvim_win_get_cursor(win)[1]
+  local range = opts.range or { line, line }
   local contents
   if not opts.path then
     contents = table.concat(vim.api.nvim_buf_get_lines(buf, 0, -1, false), "\n")
@@ -185,6 +223,15 @@ function M.blame(opts, callback)
         callback(nil, items)
         return
       end
+
+      local preview = blame_preview(opts)
+      if #items == 1 then
+        if vim.api.nvim_get_current_win() == win then
+          show_blame(items[1], preview)
+        end
+        return
+      end
+
       local ok, selection = pcall(require, "selection_tools")
       if not ok then
         git.notify("Install selection-tools.nvim to inspect blame")
@@ -198,17 +245,24 @@ function M.blame(opts, callback)
         format_item = function(entry)
           return entry.text
         end,
+        layout = {
+          height = 0.8,
+          input_position = "top",
+          reverse = false,
+          preview_height = 0.72,
+          labels = {
+            bottom = {
+              align = "left",
+              text = function(picker)
+                local entry = picker:current()
+                return entry and ("%s:%d"):format(relative, entry.lnum) or relative
+              end,
+            },
+          },
+        },
         preview = {
           enabled = true,
-          providers = {
-            ui.preview(function(t, entry, cb)
-              if entry.uncommitted then
-                cb(nil, { "Uncommitted buffer change", entry.code or "" })
-              else
-                M.patch(t, entry, cb)
-              end
-            end, opts),
-          },
+          providers = { preview },
         },
         on_choice = function(entry)
           if entry and not entry.uncommitted then

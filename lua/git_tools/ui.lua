@@ -71,6 +71,99 @@ function M.preview(loader, opts)
   end
 end
 
+function M.preview_float(item, provider, labels, on_confirm)
+  local api = vim.api
+  local function geometry(height)
+    local rows, columns = vim.o.lines - vim.o.cmdheight, vim.o.columns
+    local width = math.max(1, math.min(112, math.floor(columns * 0.85), columns - 2))
+    height = math.max(1, math.min(height, math.floor(rows * 0.65), rows - 2))
+    return {
+      relative = "editor",
+      row = math.max(0, math.floor((rows - height - 2) / 2)),
+      col = math.max(0, math.floor((columns - width - 2) / 2)),
+      width = width,
+      height = height,
+    }
+  end
+
+  local view = require("base_tools.preview").open({
+    config = vim.tbl_extend("force", geometry(1), { style = "minimal", border = "rounded" }),
+    buf_options = { bufhidden = "hide", swapfile = false },
+    border_labels = labels,
+    scrollbar = true,
+    enter = true,
+    lines = { "Loading diff…" },
+  })
+  vim.bo[view.buf].modifiable = false
+  local win = view.win
+  local function fit()
+    if view:valid() then
+      view:update(geometry(view:content_height()))
+    end
+  end
+
+  local function bind(buf)
+    vim.keymap.set("n", "q", "<cmd>close<cr>", { buffer = buf, desc = "Close Git preview" })
+    vim.keymap.set("n", "<Esc>", "<cmd>close<cr>", { buffer = buf, desc = "Close Git preview" })
+    if on_confirm then
+      vim.keymap.set("n", "<CR>", function()
+        api.nvim_win_close(win, true)
+        on_confirm(item)
+      end, { buffer = buf, desc = "Open full commit" })
+    end
+  end
+
+  bind(view.buf)
+  local preview
+  local resize = api.nvim_create_autocmd("VimResized", {
+    callback = function()
+      fit()
+      if preview then
+        preview:resize()
+      end
+      fit()
+    end,
+  })
+  api.nvim_create_autocmd("WinClosed", {
+    pattern = tostring(win),
+    once = true,
+    callback = function()
+      api.nvim_del_autocmd(resize)
+      if preview then
+        preview:close()
+      end
+      vim.schedule(function()
+        view:close()
+      end)
+    end,
+  })
+
+  preview = provider({
+    item = item,
+    win = win,
+    is_cancelled = function()
+      return not view:valid()
+    end,
+    set_lines = function(lines, filetype)
+      api.nvim_win_set_buf(win, view.buf)
+      vim.bo[view.buf].modifiable = true
+      vim.bo[view.buf].syntax = filetype or ""
+      view:set_content({ lines = lines, language = filetype or false, scroll = "top" })
+      vim.bo[view.buf].modifiable = false
+      vim.schedule(fit)
+    end,
+    set_buffer = function(buf, metadata)
+      api.nvim_win_set_buf(win, buf)
+      if metadata.owned then
+        vim.bo[buf].bufhidden = "wipe"
+      end
+      bind(buf)
+      vim.schedule(fit)
+      return true
+    end,
+  })
+end
+
 function M.pick(opts, title, loader, preview, on_choice, extra)
   opts = vim.tbl_extend("force", {}, opts or {})
   -- Capture the source before the picker makes its input buffer current.

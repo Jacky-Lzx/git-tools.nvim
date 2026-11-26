@@ -169,14 +169,14 @@ function M.render(ctx, lines, opts, valid)
           end
         end
         local rendered = pcall(function()
-          -- A hidden window gives the terminal the host's exact dimensions
-          -- without exposing an empty buffer or changing the host's focus.
+          -- Match the host width offscreen. A one-row terminal can leave only
+          -- Delta's trailing blank line visible while the preview loads.
           frame.win = vim.api.nvim_open_win(frame.buf, false, {
             relative = "editor",
             row = 0,
             col = 0,
             width = vim.api.nvim_win_get_width(ctx.win),
-            height = vim.api.nvim_win_get_height(ctx.win),
+            height = math.max(2, vim.api.nvim_win_get_height(ctx.win)),
             hide = true,
             focusable = false,
             style = "minimal",
