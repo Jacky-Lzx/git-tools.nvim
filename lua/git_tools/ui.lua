@@ -25,6 +25,34 @@ function M.open_file(item)
   end
 end
 
+---Git entry with its repository root and fields specific to the loader.
+---@alias git_tools.PreviewItem { root: string, [string]: any }
+
+---@class git_tools.PreviewBufferMetadata
+---@field owned? boolean Transfer buffer cleanup to the preview host.
+---@field backend? "native"|"delta" Renderer that produced the buffer.
+---@field title? string Preview title for hosts that display it.
+---@field truncated? boolean Whether the renderer omitted any output.
+
+---Fields used by the Git preview provider and renderer for one item.
+---@class git_tools.PreviewContext
+---@field item git_tools.PreviewItem Entry being previewed.
+---@field win integer Window ID where the preview is shown.
+---@field picker? table Owning picker, used for wrap state and keymaps when present.
+---@field is_cancelled fun(): boolean Whether this request is stale or its window is closed.
+---@field set_lines fun(lines: string[], filetype?: string, title?: string) Display text in the host's preview buffer.
+---@field set_buffer? fun(buf: integer, metadata: git_tools.PreviewBufferMetadata): boolean Accept a rendered buffer.
+
+---@class git_tools.PreviewHandle
+---@field close fun(self?: git_tools.PreviewHandle) Cancel pending work and release the renderer.
+---@field resize fun(self?: git_tools.PreviewHandle) Resize an active renderer.
+
+---@alias git_tools.PreviewLoaded fun(err: string?, lines?: string[], sources?: table)
+
+---Create a diff preview provider. The loader supplies lines on success and may include source snapshots.
+---@param loader fun(task: base_tools.ProcessGroup, item: git_tools.PreviewItem, done: git_tools.PreviewLoaded)
+---@param opts? table Options passed to the diff renderer.
+---@return fun(ctx: git_tools.PreviewContext): git_tools.PreviewHandle
 function M.preview(loader, opts)
   return function(ctx)
     local task, renderer = git.task(), nil
@@ -71,6 +99,7 @@ function M.preview(loader, opts)
   end
 end
 
+---@param provider fun(ctx: git_tools.PreviewContext): git_tools.PreviewHandle?
 function M.preview_float(item, provider, labels, on_confirm)
   local api = vim.api
   local function geometry(height)
@@ -96,6 +125,7 @@ function M.preview_float(item, provider, labels, on_confirm)
   })
   vim.bo[view.buf].modifiable = false
   local win = view.win
+  ---@cast win integer
   local function fit()
     if view:valid() then
       view:update(geometry(view:content_height()))
