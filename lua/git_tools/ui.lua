@@ -103,8 +103,8 @@ function M.preview_float(item, provider, labels, on_confirm)
   end
 
   local function bind(buf)
-    vim.keymap.set("n", "q", "<cmd>close<cr>", { buffer = buf, desc = "Close Git preview" })
-    vim.keymap.set("n", "<Esc>", "<cmd>close<cr>", { buffer = buf, desc = "Close Git preview" })
+    vim.keymap.set("n", "q", "<cmd>close<cr>", { buffer = buf, nowait = true, desc = "Close Git preview" })
+    vim.keymap.set("n", "<Esc>", "<cmd>close<cr>", { buffer = buf, nowait = true, desc = "Close Git preview" })
     if on_confirm then
       vim.keymap.set("n", "<CR>", function()
         api.nvim_win_close(win, true)
