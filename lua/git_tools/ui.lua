@@ -42,6 +42,7 @@ end
 ---@field is_cancelled fun(): boolean Whether this request is stale or its window is closed.
 ---@field set_lines fun(lines: string[], filetype?: string, title?: string) Display text in the host's preview buffer.
 ---@field set_buffer? fun(buf: integer, metadata: git_tools.PreviewBufferMetadata): boolean Accept a rendered buffer.
+---@field map? fun(mode: string, lhs: string, action: function, opts?: table): fun() Bind a key for the focused preview.
 
 ---@class git_tools.PreviewHandle
 ---@field close fun(self?: git_tools.PreviewHandle) Cancel pending work and release the renderer.
@@ -139,18 +140,18 @@ function M.preview_float(item, provider, labels, on_confirm)
     end
   end
 
-  local function bind(buf)
-    vim.keymap.set("n", "q", "<cmd>close<cr>", { buffer = buf, nowait = true, desc = "Close Git preview" })
-    vim.keymap.set("n", "<Esc>", "<cmd>close<cr>", { buffer = buf, nowait = true, desc = "Close Git preview" })
-    if on_confirm then
-      vim.keymap.set("n", "<CR>", function()
-        vim.api.nvim_win_close(win, true)
-        on_confirm(item)
-      end, { buffer = buf, desc = "Open full commit" })
-    end
+  local function close()
+    view:close()
   end
 
-  bind(view.buf)
+  view:map("n", "q", close, { nowait = true, desc = "Close Git preview" })
+  view:map("n", "<Esc>", close, { nowait = true, desc = "Close Git preview" })
+  if on_confirm then
+    view:map("n", "<CR>", function()
+      close()
+      on_confirm(item)
+    end, { desc = "Open full commit" })
+  end
 
   local preview
   local resize = vim.api.nvim_create_autocmd("VimResized", {
@@ -180,6 +181,9 @@ function M.preview_float(item, provider, labels, on_confirm)
   preview = provider({
     item = item,
     win = win,
+    map = function(...)
+      return view:map(...)
+    end,
     is_cancelled = function()
       return not view:valid()
     end,
@@ -199,7 +203,6 @@ function M.preview_float(item, provider, labels, on_confirm)
         vim.bo[buf].bufhidden = "wipe"
       end
 
-      bind(buf)
       vim.schedule(fit)
       return true
     end,

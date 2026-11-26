@@ -233,16 +233,27 @@ function M.preview(opts)
     local buf =
       native.prepare(lines, vim.tbl_extend("force", {}, opts.native or {}, { wrap = opts.wrap }), width, { source })
     vim.bo[buf].bufhidden = "wipe"
-    local win = api.nvim_open_win(buf, true, {
-      relative = "cursor",
-      row = 1,
-      col = 0,
-      width = width,
-      height = math.max(1, math.min(api.nvim_buf_line_count(buf), math.floor(vim.o.lines * 0.6))),
-      style = "minimal",
-      border = "rounded",
+    local view = require("base_tools.float").open({
+      buf = buf,
+      enter = true,
+      config = {
+        relative = "cursor",
+        row = 1,
+        col = 0,
+        width = width,
+        height = math.max(1, math.min(api.nvim_buf_line_count(buf), math.floor(vim.o.lines * 0.6))),
+        style = "minimal",
+        border = "rounded",
+      },
     })
-    local display = require("git_tools.diff.window").attach({ win = win }, opts)
+    local win = view.win
+    ---@cast win integer
+    local display = require("git_tools.diff.window").attach({
+      win = win,
+      map = function(...)
+        return view:map(...)
+      end,
+    }, opts)
     display.changed = function(wrap)
       native.set_wrap(buf, wrap, api.nvim_win_get_width(win))
     end
@@ -254,8 +265,11 @@ function M.preview(opts)
         display:close()
       end,
     })
-    vim.keymap.set("n", "q", "<cmd>close<cr>", { buffer = buf, nowait = true, desc = "Close Git diff preview" })
-    vim.keymap.set("n", "<Esc>", "<cmd>close<cr>", { buffer = buf, desc = "Close Git diff preview" })
+    local function close()
+      view:close()
+    end
+    view:map("n", "q", close, { nowait = true, desc = "Close Git diff preview" })
+    view:map("n", "<Esc>", close, { desc = "Close Git diff preview" })
   end)
 end
 

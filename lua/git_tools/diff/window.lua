@@ -37,6 +37,10 @@ function M.attach(ctx, opts)
     state:apply()
   end
   state.toggle = toggle
+  if ctx.map then
+    state.unmap = ctx.map("n", "<M-z>", toggle, { silent = true, desc = "Toggle diff wrap" })
+  end
+
   local function bind(buf, mode)
     if not buf or not api.nvim_buf_is_valid(buf) then
       return
@@ -58,7 +62,9 @@ function M.attach(ctx, opts)
     local buf = api.nvim_win_get_buf(ctx.win)
     -- Side-by-side frames wrap each column themselves.
     vim.wo[ctx.win].wrap = self.wrap and not vim.b[buf].git_tools_diff_columns
-    bind(buf, "n")
+    if not self.unmap then
+      bind(buf, "n")
+    end
     if picker then
       for _, input in ipairs({ picker.input_buf, picker.list_buf, picker.preview_buf }) do
         bind(input, "n")
@@ -71,6 +77,9 @@ function M.attach(ctx, opts)
       return
     end
     self.closed = true
+    if self.unmap then
+      self.unmap()
+    end
     for _, map in pairs(self.maps) do
       if api.nvim_buf_is_valid(map.buf) then
         api.nvim_buf_call(map.buf, function()
