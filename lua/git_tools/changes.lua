@@ -226,7 +226,7 @@ function M.jump(item)
     vim.api.nvim_win_set_cursor(win, { math.min(vim.api.nvim_buf_line_count(buf), target + delta), 0 })
   end
   if item.kind == "staged" then
-    require("git_tools.view").blob(git.task(), { root = item.root }, ":0", item.path, position)
+    require("git_tools.ui.compare").blob(git.task(), { root = item.root }, ":0", item.path, position)
   else
     local fd = vim.uv.fs_open(item.file, "r", 0)
     if fd then
@@ -290,7 +290,7 @@ function M.open(opts)
     M.jump,
     {
       multi = true,
-      components = require("git_tools.picker_components").for_kind("changes"),
+      components = require("git_tools.ui.picker_components").for_kind("changes"),
       actions = actions,
       keys = {
         stage = { "<C-s>" },

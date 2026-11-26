@@ -4,7 +4,7 @@ local footer = require("base_tools.footer")
 local keymaps = require("base_tools.keymap")
 local git, repository = require("git_tools.git"), require("git_tools.repository")
 local compare = require("git_tools.compare_config")
-local tree = require("git_tools.view_tree")
+local tree = require("git_tools.ui.compare.tree")
 local M = { active = {} }
 local View = {}
 View.__index = View

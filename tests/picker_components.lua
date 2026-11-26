@@ -25,7 +25,7 @@ local function spans(p, group)
   end
   return table.concat(result)
 end
-local recipes = require("git_tools.picker_components")
+local recipes = require("git_tools.ui.picker_components")
 local path = "deep/directory/中文 needle file.lua"
 local item = {
   kind = "staged",

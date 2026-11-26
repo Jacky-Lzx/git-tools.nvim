@@ -7,7 +7,7 @@ function M.get_state(opts)
   opts = opts or {}
   local buf = opts.buf or vim.api.nvim_get_current_buf()
   local win = opts.win or vim.api.nvim_get_current_win()
-  local buffers, views = package.loaded["git_tools.buffer"], package.loaded["git_tools.view"]
+  local buffers, views = package.loaded["git_tools.buffer"], package.loaded["git_tools.ui.compare"]
   local result = { initialized = configured }
   if buffers then
     for _, name in ipairs({ "signs", "line_blame", "word_diff" }) do
@@ -38,15 +38,15 @@ function M.lazygit(opts)
 end
 
 function M.compare(opts)
-  return require("git_tools.view").open(opts)
+  return require("git_tools.ui.compare").open(opts)
 end
 
 function M.toggle_compare(opts)
-  return require("git_tools.view").toggle(opts)
+  return require("git_tools.ui.compare").toggle(opts)
 end
 
 function M.close_compares()
-  local views = package.loaded["git_tools.view"]
+  local views = package.loaded["git_tools.ui.compare"]
   if not views then
     return true
   end

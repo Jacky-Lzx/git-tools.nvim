@@ -4,7 +4,7 @@ local commands, handlers = vim.api.nvim_get_commands({}), vim.api.nvim_get_autoc
 local cold = plugin.get_state()
 assert(cold.initialized == false and cold.compare == nil and cold.signs == nil)
 assert(plugin.close_compares(), "Closing comparisons during cold startup must be a no-op")
-assert(not package.loaded["git_tools.buffer"] and not package.loaded["git_tools.view"])
+assert(not package.loaded["git_tools.buffer"] and not package.loaded["git_tools.ui.compare"])
 assert(vim.deep_equal(commands, vim.api.nvim_get_commands({})))
 assert(vim.deep_equal(handlers, vim.api.nvim_get_autocmds({})))
 plugin.setup({ buffer = false })

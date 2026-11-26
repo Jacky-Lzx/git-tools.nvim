@@ -150,7 +150,7 @@ local order_probe = api.nvim_create_autocmd("OptionSet", {
   end,
 })
 vim.cmd("GitTools compare")
-view = assert(next(require("git_tools.view").active), "The compare command must open a view")
+view = assert(next(require("git_tools.ui.compare").active), "The compare command must open a view")
 wait(function()
   return view.current ~= nil
 end)
@@ -167,7 +167,7 @@ assert(api.nvim_get_current_win() == view.windows[1])
 balanced()
 view:close()
 vim.cmd("GitTools compare HEAD")
-view = assert(next(require("git_tools.view").active), "The compare command must accept an explicit revision")
+view = assert(next(require("git_tools.ui.compare").active), "The compare command must accept an explicit revision")
 wait(function()
   return view.current ~= nil
 end)
