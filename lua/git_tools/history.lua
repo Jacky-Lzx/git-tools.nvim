@@ -138,12 +138,14 @@ local function blame_preview(opts)
   local patch = ui.preview(function(task, entry, done)
     commit_patch(task, entry, "", done)
   end, opts)
+
   return function(ctx)
     local entry = ctx.item
     if entry.uncommitted then
       ctx.set_lines({ entry.code or "" }, vim.filetype.match({ filename = entry.path }))
       return
     end
+
     return patch(ctx)
   end
 end
@@ -156,13 +158,16 @@ local function show_blame(item, preview)
     top = { left = { { " " .. title .. " ", "FloatTitle" } } },
     bottom = { left = label.path((" %s:%d "):format(item.path, item.lnum)) },
   }
+
   if not item.uncommitted then
     local time = tonumber(item["author-time"])
     local author = vim.fn.strtrans(item.author or "")
     local credit = time and author .. " · " .. os.date("%Y-%m-%d", time) or author
+
     labels.top.right = { { " " .. item.sha:sub(1, 10) .. " ", "Comment" } }
     labels.bottom.right = { { " " .. credit .. " ", "Comment" } }
   end
+
   ui.preview_float(item, preview, labels, not item.uncommitted and M.show or nil)
 end
 
@@ -238,6 +243,7 @@ function M.blame(opts, callback)
         if vim.api.nvim_get_current_win() == win then
           show_blame(items[1], preview)
         end
+
         return
       end
 

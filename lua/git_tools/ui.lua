@@ -60,29 +60,35 @@ function M.preview(loader, opts)
       if task.cancelled or ctx.is_cancelled() then
         return
       end
+
       if err then
         ctx.set_lines({ err }, "text", "Git error")
         return
       end
+
       if #lines == 0 then
         lines = { "No text changes." }
       end
+
       local function publish(snapshots)
         if task.cancelled or ctx.is_cancelled() then
           return
         end
+
         renderer = require("git_tools.diff").render(
           ctx,
           lines,
           vim.tbl_extend("force", {}, opts or {}, { cwd = ctx.item.root, sources = snapshots })
         )
       end
+
       if sources then
         publish(sources)
       else
         require("git_tools.diff.sources").git(task, ctx.item.root, lines, publish)
       end
     end)
+
     return {
       close = function()
         task:close()
@@ -101,11 +107,11 @@ end
 
 ---@param provider fun(ctx: git_tools.PreviewContext): git_tools.PreviewHandle?
 function M.preview_float(item, provider, labels, on_confirm)
-  local api = vim.api
   local function geometry(height)
     local rows, columns = vim.o.lines - vim.o.cmdheight, vim.o.columns
     local width = math.max(1, math.min(112, math.floor(columns * 0.85), columns - 2))
     height = math.max(1, math.min(height, math.floor(rows * 0.65), rows - 2))
+
     return {
       relative = "editor",
       row = math.max(0, math.floor((rows - height - 2) / 2)),
@@ -124,6 +130,7 @@ function M.preview_float(item, provider, labels, on_confirm)
     lines = { "Loading diff…" },
   })
   vim.bo[view.buf].modifiable = false
+
   local win = view.win
   ---@cast win integer
   local function fit()
@@ -137,15 +144,16 @@ function M.preview_float(item, provider, labels, on_confirm)
     vim.keymap.set("n", "<Esc>", "<cmd>close<cr>", { buffer = buf, nowait = true, desc = "Close Git preview" })
     if on_confirm then
       vim.keymap.set("n", "<CR>", function()
-        api.nvim_win_close(win, true)
+        vim.api.nvim_win_close(win, true)
         on_confirm(item)
       end, { buffer = buf, desc = "Open full commit" })
     end
   end
 
   bind(view.buf)
+
   local preview
-  local resize = api.nvim_create_autocmd("VimResized", {
+  local resize = vim.api.nvim_create_autocmd("VimResized", {
     callback = function()
       fit()
       if preview then
@@ -154,11 +162,12 @@ function M.preview_float(item, provider, labels, on_confirm)
       fit()
     end,
   })
-  api.nvim_create_autocmd("WinClosed", {
+
+  vim.api.nvim_create_autocmd("WinClosed", {
     pattern = tostring(win),
     once = true,
     callback = function()
-      api.nvim_del_autocmd(resize)
+      vim.api.nvim_del_autocmd(resize)
       if preview then
         preview:close()
       end
@@ -174,19 +183,22 @@ function M.preview_float(item, provider, labels, on_confirm)
     is_cancelled = function()
       return not view:valid()
     end,
+
     set_lines = function(lines, filetype)
-      api.nvim_win_set_buf(win, view.buf)
+      vim.api.nvim_win_set_buf(win, view.buf)
       vim.bo[view.buf].modifiable = true
       vim.bo[view.buf].syntax = filetype or ""
       view:set_content({ lines = lines, language = filetype or false, scroll = "top" })
       vim.bo[view.buf].modifiable = false
       vim.schedule(fit)
     end,
+
     set_buffer = function(buf, metadata)
-      api.nvim_win_set_buf(win, buf)
+      vim.api.nvim_win_set_buf(win, buf)
       if metadata.owned then
         vim.bo[buf].bufhidden = "wipe"
       end
+
       bind(buf)
       vim.schedule(fit)
       return true
@@ -196,17 +208,20 @@ end
 
 function M.pick(opts, title, loader, preview, on_choice, extra)
   opts = vim.tbl_extend("force", {}, opts or {})
+
   -- Capture the source before the picker makes its input buffer current.
   if not opts.cwd then
     local buf = opts.buf or 0
     local name = vim.api.nvim_buf_get_name(buf)
     opts.cwd = vim.bo[buf].buftype == "" and name ~= "" and vim.fs.dirname(name) or vim.fn.getcwd()
   end
+
   local ok, selection = pcall(require, "selection_tools")
   if not ok then
     git.notify("Install selection-tools.nvim to use Git pickers")
     return
   end
+
   local config = vim.tbl_extend("force", {
     prompt = title,
     resume = false,
@@ -218,15 +233,18 @@ function M.pick(opts, title, loader, preview, on_choice, extra)
           ctx.fail(err)
           return
         end
+
         loader(task, repo, function(load_err, items)
           if load_err then
             ctx.fail(load_err)
             return
           end
+
           ctx.set_items(items)
           ctx.done()
         end)
       end)
+
       return function()
         task:close()
       end
@@ -241,11 +259,13 @@ function M.pick(opts, title, loader, preview, on_choice, extra)
       end
     end,
   }, extra or {}, opts.picker or {})
+
   if opts.picker and opts.picker.format_item and opts.picker.components == nil then
     config.components = nil
   elseif config.components == nil then
     config.components = require("git_tools.picker_components").for_kind()
   end
+
   return selection.open(config)
 end
 

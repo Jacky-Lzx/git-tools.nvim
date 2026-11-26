@@ -2,6 +2,7 @@ local M = {}
 
 function M.for_kind(kind)
   local C = require("selection_tools.components")
+
   if kind == "changes" then
     return {
       C.icon(),
@@ -100,6 +101,7 @@ function M.for_kind(kind)
   elseif kind == "stash" then
     return { C.icon(), C.text({ field = "ref" }), C.text({ field = "subject", grow = 1, truncate = "match" }) }
   end
+
   return { C.icon(), C.text({ grow = 1, truncate = "match" }) }
 end
 
