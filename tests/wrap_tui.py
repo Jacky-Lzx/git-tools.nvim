@@ -101,7 +101,8 @@ for layout in layouts:
             native = snapshot(lambda v: "view" in v)["view"]
             assert abs(native["widths"][0] - native["widths"][1]) <= 1, native
             assert native["columns"][0] < native["columns"][1] < native["columns"][2], native
-            assert "Index" in native["titles"][0] and "Working tree" in native["titles"][1], native
+            assert "Working tree" in native["titles"][0] and "Index" in native["titles"][1], native
+            assert native["focus"] == 1, native
             fcntl.ioctl(slave, termios.TIOCSWINSZ, struct.pack("HHHH", 56, 140, 0, 0))
             os.kill(child.pid, signal.SIGWINCH)
             resized_view = snapshot(lambda v: v.get("view", {}).get("widths", [0])[0] > native["widths"][0])["view"]
@@ -109,9 +110,9 @@ for layout in layouts:
             send("\x1bz")
             comparison = snapshot(lambda v: v.get("view", {}).get("wrap") == [True, True])
             assert all("_END" in text for text in comparison["view"]["screen"])
-            send("\x17h\x1bz")  # switch pane, then toggle both panes
+            send("\x17l\x1bz")  # switch to the right pane, then toggle both panes
             snapshot(lambda v: v.get("view", {}).get("wrap") == [False, False])
-            send("\t")  # advance from the left diff pane
+            send("\x17h\t")  # switch back to the left diff pane and advance
             advanced = snapshot(lambda v: v.get("view", {}).get("path") == "second.lua")["view"]
             assert advanced["focus"] == 1, advanced
             send("\x17h\t")  # move to the file panel, then wrap around to the first file
@@ -123,7 +124,7 @@ for layout in layouts:
             send("\t")  # skip the collapsed directory's files
             snapshot(lambda v: v.get("view", {}).get("path") == "second.lua")
             send("gg\r2j\r")  # expand src and open the nested file
-            snapshot(lambda v: v.get("view", {}).get("path") == "src/nested/sample.lua" and v["view"]["focus"] == 2)
+            snapshot(lambda v: v.get("view", {}).get("path") == "src/nested/sample.lua" and v["view"]["focus"] == 1)
             send("q")
             snapshot(lambda v: "view" not in v and v["origin"])
             print("Diff wrap TUI (" + layout + ")" + (" (configured)" if configured else "") + ": Insert/Normal Alt+Z, visible Unicode tails, selection, resize, focus and comparison panes passed")

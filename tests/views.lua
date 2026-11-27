@@ -75,16 +75,16 @@ tab_mapping()()
 wait(function()
   return view.current.kind == "unstaged"
 end)
-assert(text(view.windows[1]) == "index" and text(view.windows[2]) == "disk")
+assert(text(view.windows[1]) == "disk" and text(view.windows[2]) == "index")
 assert(api.nvim_get_current_win() == view.windows[1], "Tab keeps focus in the same diff pane")
 assert(api.nvim_win_get_cursor(view.panel_win)[1] == 2, "Panel selection follows displayed file")
-assert(vim.wo[view.windows[2]].winbar:find("Working tree", 1, true))
+assert(vim.wo[view.windows[1]].winbar:find("Working tree", 1, true))
 vim.o.columns = 120
 api.nvim_exec_autocmds("VimResized", {})
 balanced()
 assert(vim.wo[view.windows[1]].diff and vim.wo[view.windows[2]].diff)
 assert(vim.wo[view.windows[1]].wrap and vim.wo[view.windows[2]].wrap, "Changing files retains wrap")
-api.nvim_set_current_win(view.windows[2])
+api.nvim_set_current_win(view.windows[1])
 assert(tab_mapping() ~= original_tab, "The active working pane should advance files")
 vim.cmd.tabprevious()
 assert(api.nvim_buf_call(working, tab_mapping) == original_tab, "Leaving compare must restore the working buffer's Tab")
@@ -98,7 +98,7 @@ tab_mapping()()
 wait(function()
   return view.current.kind == "unstaged"
 end)
-local snapshot = api.nvim_win_get_buf(view.windows[1])
+local snapshot = api.nvim_win_get_buf(view.windows[2])
 local actual = view.result
 api.nvim_buf_set_lines(actual, 0, -1, false, { "unsaved" })
 view:close()
@@ -186,16 +186,35 @@ wait(function()
   return view.current ~= nil
 end)
 assert(
-  view.current.path == "README.md" and text(view.windows[2]) == "buffer only",
+  view.current.path == "README.md" and text(view.windows[1]) == "buffer only",
   "File panel must include buffer-only changes"
 )
-local working_pane = view.windows[2]
+local working_pane = view.windows[1]
 assert(api.nvim_win_get_buf(working_pane) == unsaved, "Compare must reuse the open Markdown buffer")
 assert(
   vim.wo[working_pane].winhighlight:find("DiffAdd:GitToolsDiffAdd", 1, true),
   "The working-tree pane must retain subtle diff colors after switching to an open file"
 )
 assert(vim.wo[editor].winhighlight == editor_highlights, "Compare must preserve the original editor window's colors")
+view:close()
+view = tools.compare({ cwd = root, to = "HEAD" })
+wait(function()
+  return view.current ~= nil
+end)
+assert(
+  api.nvim_win_get_buf(view.windows[1]) == unsaved and text(view.windows[2]) == "other",
+  "With only to, from defaults to the live working-tree buffer"
+)
+assert(vim.wo[view.windows[2]].winbar:find("HEAD", 1, true))
+view:close()
+view = tools.diffthis("HEAD")
+wait(function()
+  return view.current ~= nil
+end)
+assert(
+  api.nvim_win_get_buf(view.windows[1]) == unsaved and text(view.windows[2]) == "other",
+  "diffthis compares the current working-tree buffer with the given revision"
+)
 view:close()
 api.nvim_buf_delete(unsaved, { force = true })
 git("checkout", "-qb", "side")
@@ -341,7 +360,7 @@ open_row()
 wait(function()
   return view.current.path == "lib/core/a.txt" and view.current.kind == "unstaged"
 end)
-assert(text(view.windows[1]) == "index" and text(view.windows[2]) == "working")
+assert(text(view.windows[1]) == "working" and text(view.windows[2]) == "index")
 assert(api.nvim_win_get_cursor(view.panel_win)[1] == 4, "Selection must follow the visible file row")
 api.nvim_set_current_win(view.panel_win)
 api.nvim_feedkeys("y", "xt", false)

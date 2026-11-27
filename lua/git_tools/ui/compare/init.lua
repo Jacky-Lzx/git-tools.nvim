@@ -177,10 +177,14 @@ function View:next_file()
 end
 function View:map_pane_tab()
   local win = api.nvim_get_current_win()
-  if self.tab_map_buf or not vim.tbl_contains(self.windows or {}, win) then
+  if not vim.tbl_contains(self.windows or {}, win) then
     return
   end
   local buf = api.nvim_win_get_buf(win)
+  if self.tab_map_buf == buf then
+    return
+  end
+  self:unmap_pane_tab()
   self:map(buf, "<Tab>", function()
     self:next_file()
   end, "Show next changed file")
@@ -521,6 +525,62 @@ function View:layout(merge)
   end
 end
 
+local function revision_pane(revision, path, title)
+  return {
+    revision = revision,
+    path = path,
+    title = title or (revision and revision:sub(1, 10) or "Empty"),
+  }
+end
+
+local function comparison_panes(view, item)
+  local old_path = item.old_path or item.path
+  if item.kind == "conflict" then
+    local ours = revision_pane(":2", old_path, "Ours")
+    local result = { file = item.file, title = "Result · editable" }
+    local theirs = revision_pane(":3", item.path, "Theirs")
+    return { ours, result, theirs }, 2
+  end
+  if item.kind == "staged" then
+    local from = revision_pane(view.head, old_path, "HEAD")
+    local to = revision_pane(":0", item.path, "Index")
+    return { from, to }, 2
+  end
+  if view.from or view.opts.commit then
+    local from = revision_pane(view.from, old_path, view.opts.from)
+    local to = revision_pane(view.to, item.path, view.opts.to)
+    return { from, to }, 2
+  end
+  local from = { file = item.file, title = "Working tree · editable" }
+  local to = revision_pane(view.to or ":0", old_path, view.opts.to or "Index")
+  return { from, to }, 1
+end
+
+local function read_panes(task, repo, panes, callback)
+  local texts = {}
+  local function read(index)
+    if task.cancelled then
+      return
+    end
+    local pane = panes[index]
+    if not pane then
+      callback(texts)
+    elseif pane.file then
+      read(index + 1)
+    else
+      M.blob(task, repo, pane.revision, pane.path, function(err, text)
+        if err then
+          git.notify(err)
+          return
+        end
+        texts[index] = text
+        read(index + 1)
+      end)
+    end
+  end
+  read(1)
+end
+
 function View:select(index, keep_focus)
   if not self:alive() then
     return
@@ -538,147 +598,104 @@ function View:select(index, keep_focus)
   local task = git.task()
   self.selection_task = task
   self.selection_index = index
-  local merge, before, after = item.kind == "conflict", self.from, self.to
-  if not self.opts.from and not self.opts.commit then
-    if item.kind == "staged" then
-      before, after = self.head, ":0"
-    else
-      before, after = ":0", nil
-    end
-  end
-  if merge then
-    before, after = ":2", ":3"
-  end
-  local working_tree_left = self.opts.from and not after
-  M.blob(task, self.repo, before, item.old_path or item.path, function(err, old)
-    if err then
-      git.notify(err)
+  local panes, result_index = comparison_panes(self, item)
+  local merge = item.kind == "conflict"
+  read_panes(task, self.repo, panes, function(texts)
+    if task.cancelled or not self:alive() then
       return
     end
-    local function publish(new)
-      if task.cancelled or not self:alive() then
-        return
-      end
-      if api.nvim_get_current_tabpage() ~= (self.tab or self.origin_tab) then
-        return
-      end
-      local focused = api.nvim_get_current_win()
-      self:layout(merge)
-      local original = scratch(old, merge and "ours" or tostring(before), item.path)
-      local result
-      if not after or merge then
-        if merge or vim.fn.filereadable(item.file) == 1 or vim.fn.bufnr(item.file) ~= -1 then
-          result = vim.fn.bufadd(item.file)
-          vim.fn.bufload(result)
-        else
-          result = scratch("", "deleted", item.path)
-        end
+    if api.nvim_get_current_tabpage() ~= (self.tab or self.origin_tab) then
+      return
+    end
+    local focused = api.nvim_get_current_win()
+    self:layout(merge)
+    local buffers = {}
+    for i, pane in ipairs(panes) do
+      if not pane.file then
+        buffers[i] = scratch(texts[i], pane.title, item.path)
+      elseif merge or vim.fn.filereadable(pane.file) == 1 or vim.fn.bufnr(pane.file) ~= -1 then
+        buffers[i] = vim.fn.bufadd(pane.file)
+        vim.fn.bufload(buffers[i])
       else
-        result = scratch(new, tostring(after), item.path)
-      end
-      local buffers = merge and { original, result, scratch(new, "theirs", item.path) } or { original, result }
-      local function label(revision)
-        if revision == ":0" then
-          return "Index"
-        end
-        return revision and revision:sub(1, 10) or "Empty"
-      end
-      local labels = merge and { "Ours", "Result · editable", "Theirs" }
-        or {
-          self.opts.from or (item.kind == "staged" and "HEAD" or label(before)),
-          self.opts.to or (after and label(after) or "Working tree · editable"),
-        }
-      if working_tree_left then
-        buffers[1], buffers[2] = buffers[2], buffers[1]
-        labels[1], labels[2] = labels[2], labels[1]
-      end
-      for i, win in ipairs(self.windows) do
-        api.nvim_win_call(win, function()
-          vim.cmd("diffoff")
-        end)
-        api.nvim_win_set_buf(win, buffers[i])
-        -- A reused buffer can restore its own window-local highlight mappings.
-        require("git_tools.diff.theme").window(win)
-        api.nvim_win_call(win, function()
-          vim.cmd("diffthis")
-        end)
-        vim.wo[win].wrap = self.wrap
-        vim.wo[win].number = true
-        vim.wo[win].relativenumber = false
-        -- Native diff underlines changed text when CursorLine covers the text area.
-        vim.wo[win].cursorlineopt = "number"
-        vim.wo[win].statuscolumn = ""
-        vim.wo[win].signcolumn = "no"
-        vim.wo[win].foldcolumn = "1"
-        vim.wo[win].winbar = "%#GitToolsDiffHunk# " .. bar(labels[i]) .. "%*  %<" .. bar(item.path)
-        self:map(buffers[i], "<M-z>", function()
-          self.wrap = not self.wrap
-          for _, pane in ipairs(self.windows) do
-            if api.nvim_win_is_valid(pane) then
-              vim.wo[pane].wrap = self.wrap
-            end
-          end
-        end, "Toggle diff wrapping")
-        self:map(buffers[i], "q", function()
-          self:close()
-        end, "Close Git diff view")
-        self:map(buffers[i], "<leader>gp", function()
-          api.nvim_set_current_win(self.panel_win)
-        end, "Focus Git file list")
-      end
-      self.current, self.result, self.current_index = item, result, index
-      local row = self:highlight_panel_selection()
-      if row then
-        api.nvim_win_set_cursor(self.panel_win, { row, 0 })
-      end
-      if merge then
-        local conflict = require("git_tools.conflict")
-        for key, kind in pairs({ co = "ours", ct = "theirs", cb = "both" }) do
-          self:map(result, key, function()
-            conflict.choose(kind, result)
-          end, "Choose " .. kind .. " conflict changes")
-        end
-        self:map(result, "]x", function()
-          conflict.nav("next")
-        end, "Next conflict")
-        self:map(result, "[x", function()
-          conflict.nav("prev")
-        end, "Previous conflict")
-        self:map(result, "S", function()
-          self:resolve()
-        end, "Save and stage resolved file")
-        self:map(result, "<leader>gb", function()
-          M.blob(self.task, self.repo, ":1", item.path, function(base_err, text)
-            if base_err then
-              git.notify(base_err)
-            else
-              require("git_tools.ui").scratch(git.lines(text), "base/" .. item.path, vim.bo[result].filetype)
-            end
-          end)
-        end, "Show conflict base version")
-      end
-      if keep_focus and api.nvim_win_is_valid(focused) then
-        api.nvim_set_current_win(focused)
-      else
-        api.nvim_set_current_win(self.windows[working_tree_left and 1 or 2])
-      end
-      -- Window setup and focus callbacks have run. Verify the resulting columns.
-      self:ensure_pane_order()
-      self:map_pane_tab()
-      if self.opts.on_ready then
-        self.opts.on_ready(self)
+        buffers[i] = scratch("", "deleted", item.path)
       end
     end
-    if after then
-      M.blob(task, self.repo, after, item.path, function(e, text)
-        if e then
-          git.notify(e)
-        else
-          publish(text)
-        end
+    local result = buffers[result_index]
+    for i, win in ipairs(self.windows) do
+      api.nvim_win_call(win, function()
+        vim.cmd("diffoff")
       end)
+      api.nvim_win_set_buf(win, buffers[i])
+      -- A reused buffer can restore its own window-local highlight mappings.
+      require("git_tools.diff.theme").window(win)
+      api.nvim_win_call(win, function()
+        vim.cmd("diffthis")
+      end)
+      vim.wo[win].wrap = self.wrap
+      vim.wo[win].number = true
+      vim.wo[win].relativenumber = false
+      -- Native diff underlines changed text when CursorLine covers the text area.
+      vim.wo[win].cursorlineopt = "number"
+      vim.wo[win].statuscolumn = ""
+      vim.wo[win].signcolumn = "no"
+      vim.wo[win].foldcolumn = "1"
+      vim.wo[win].winbar = "%#GitToolsDiffHunk# " .. bar(panes[i].title) .. "%*  %<" .. bar(item.path)
+      self:map(buffers[i], "<M-z>", function()
+        self.wrap = not self.wrap
+        for _, pane in ipairs(self.windows) do
+          if api.nvim_win_is_valid(pane) then
+            vim.wo[pane].wrap = self.wrap
+          end
+        end
+      end, "Toggle diff wrapping")
+      self:map(buffers[i], "q", function()
+        self:close()
+      end, "Close Git diff view")
+      self:map(buffers[i], "<leader>gp", function()
+        api.nvim_set_current_win(self.panel_win)
+      end, "Focus Git file list")
+    end
+    self.current, self.result, self.current_index = item, result, index
+    local row = self:highlight_panel_selection()
+    if row then
+      api.nvim_win_set_cursor(self.panel_win, { row, 0 })
+    end
+    if merge then
+      local conflict = require("git_tools.conflict")
+      for key, kind in pairs({ co = "ours", ct = "theirs", cb = "both" }) do
+        self:map(result, key, function()
+          conflict.choose(kind, result)
+        end, "Choose " .. kind .. " conflict changes")
+      end
+      self:map(result, "]x", function()
+        conflict.nav("next")
+      end, "Next conflict")
+      self:map(result, "[x", function()
+        conflict.nav("prev")
+      end, "Previous conflict")
+      self:map(result, "S", function()
+        self:resolve()
+      end, "Save and stage resolved file")
+      self:map(result, "<leader>gb", function()
+        M.blob(self.task, self.repo, ":1", item.path, function(base_err, text)
+          if base_err then
+            git.notify(base_err)
+          else
+            require("git_tools.ui").scratch(git.lines(text), "base/" .. item.path, vim.bo[result].filetype)
+          end
+        end)
+      end, "Show conflict base version")
+    end
+    if keep_focus and api.nvim_win_is_valid(focused) then
+      api.nvim_set_current_win(focused)
     else
-      publish("")
+      api.nvim_set_current_win(self.windows[result_index])
+    end
+    -- Window setup and focus callbacks have run. Verify the resulting columns.
+    self:ensure_pane_order()
+    self:map_pane_tab()
+    if self.opts.on_ready then
+      self.opts.on_ready(self)
     end
   end)
   return true
@@ -737,7 +754,7 @@ function View:refresh()
       return
     end
     self.items = items
-    if not self.to and not self.opts.staged and not self.opts.merge then
+    if not self.from and not self.opts.commit and not self.opts.staged and not self.opts.merge then
       local seen = {}
       for _, item in ipairs(items) do
         if item.kind ~= "staged" then
@@ -781,7 +798,7 @@ function View:refresh()
     end
     self:layout(#self.items > 0 and self.merge or false)
   end
-  if not self.opts.from and not self.opts.commit then
+  if not self.opts.to and not self.opts.commit then
     repository.status(task, self.repo, function(err, items)
       if err then
         loaded(err)
@@ -805,8 +822,8 @@ function View:refresh()
   if self.opts.commit and not self.from then
     args = { "diff-tree", "--root", "--no-commit-id", "-r", "--name-status", "-z", self.to }
   else
-    args = { "diff", "--name-status", "-z", "--find-renames", self.from }
-    if self.to then
+    args = { "diff", "--name-status", "-z", "--find-renames", self.from or self.to }
+    if self.from then
       args[#args + 1] = self.to
     end
   end
@@ -822,6 +839,7 @@ end
 
 function M.open(opts)
   opts = require("git_tools.diff.window").options(opts)
+  assert(not opts.from or opts.to or opts.commit, "GitTools compare requires 'to' when 'from' is set")
   local view = setmetatable({
     opts = opts,
     panel_keymap = vim.deepcopy(compare.panel_keymap),
@@ -870,27 +888,28 @@ function M.open(opts)
           view:refresh()
         end)
       end)
-    elseif opts.from then
-      history.resolve(view.task, repo, opts.from, function(from_err, sha)
-        if from_err then
-          git.notify(from_err)
+    elseif opts.to then
+      history.resolve(view.task, repo, opts.from or opts.to, function(revision_err, sha)
+        if revision_err then
+          git.notify(revision_err)
           view:cleanup()
           return
         end
-        view.from = sha
-        if opts.to then
-          history.resolve(view.task, repo, opts.to, function(to_err, to)
-            if to_err then
-              git.notify(to_err)
-              view:cleanup()
-            else
-              view.to = to
-              view:refresh()
-            end
-          end)
-        else
+        if not opts.from then
+          view.to = sha
           view:refresh()
+          return
         end
+        view.from = sha
+        history.resolve(view.task, repo, opts.to, function(to_err, to)
+          if to_err then
+            git.notify(to_err)
+            view:cleanup()
+          else
+            view.to = to
+            view:refresh()
+          end
+        end)
       end)
     else
       history.resolve(view.task, repo, "HEAD", function(_, sha)

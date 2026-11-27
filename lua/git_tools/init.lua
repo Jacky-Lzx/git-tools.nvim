@@ -54,7 +54,7 @@ function M.close_compares()
 end
 
 function M.diffthis(revision)
-  return M.compare({ path = vim.api.nvim_buf_get_name(0), from = revision, include_unchanged = true })
+  return M.compare({ path = vim.api.nvim_buf_get_name(0), to = revision, include_unchanged = true })
 end
 
 function M.merge(opts)

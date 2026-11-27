@@ -144,7 +144,9 @@ function M.resolve(git, opts)
         name = "compare",
         run = function(command)
           local args = command_options(command)
-          args.from, args.to = command.fargs[2] or default_compare_revision, command.fargs[3]
+          local first, second = command.fargs[2], command.fargs[3]
+          args.from = second and first
+          args.to = second or first or default_compare_revision
           return git.compare(args)
         end,
         complete = { revision_candidates, revision_candidates },

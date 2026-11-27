@@ -226,15 +226,15 @@ status.scrollbar() -- register after nvim-scrollbar.setup(); gitsigns handler of
 ## Multi-file diffs and merge conflicts
 
 `:GitTools compare` shows the working tree on the left and `HEAD~1` on the
-right. Pass one or two revisions to choose the comparison explicitly.
+right. Pass one revision to set `to`, or two to set `from` and `to`.
 
 ```lua
 local git = require("git_tools")
-git.compare() -- file panel with staged (HEAD/index) and unstaged (index/buffer)
-git.compare({ from = "HEAD~1" }) -- working tree on the left, revision on the right
+git.compare() -- file panel with staged (HEAD/index) and unstaged (buffer/index)
+git.compare({ to = "HEAD~1" }) -- working tree on the left, revision on the right
 git.compare({ from = "main", to = "HEAD" }) -- resolved revisions, read-only sides
 git.compare({ commit = "HEAD" }) -- compare commit to first parent; root supported
-git.diffthis() -- current file, index/buffer; git.diffthis("HEAD~1") for revision
+git.diffthis() -- current file, buffer/index; git.diffthis("HEAD~1") for revision
 git.toggle_compare()
 git.merge() -- conflicted files only, ours / editable result / theirs
 ```

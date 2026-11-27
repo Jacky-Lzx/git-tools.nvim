@@ -151,10 +151,9 @@ require("git_tools.integrations.status")                 *git-tools-status-ui*
 
 git_tools.compare(opts) / toggle_compare(opts)             *git-tools-compare*
     File panel and native double-column diff in an owned tab. Default lists
-    staged (HEAD/index) and unstaged (index/buffer) changes. from/to select
-    revisions; commit selects its first-parent patch, including root commits.
-    With only from (e.g. :GitTools compare HEAD~1), the working tree is on the
-    left and the revision is on the right.
+    staged (HEAD/index) and unstaged (buffer/index) changes. from and to set
+    the left and right revisions. With only to, from defaults to the working
+    tree. commit selects its first-parent patch, including root commits.
     staged=true filters index changes; path restricts files.
         diffthis(revision)
     selects the current file. Return view:select(index), :refresh(), :close().
