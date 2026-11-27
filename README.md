@@ -12,7 +12,7 @@ Git workflows and reusable text diff generation and rendering.
 
 ## Requirements
 
-Neovim **0.12+** and `Jacky-Lzx/base-tools.nvim` are required. Git workflows require Git. Pickers use optional selection-tools.nvim. Delta and Lazygit are optional.
+Neovim **0.12+** and `Jacky-Lzx/base-tools.nvim` 0.1.x are required. Git workflows require Git. Pickers use optional selection-tools.nvim. Delta and Lazygit are optional.
 
 ## Installation
 
@@ -38,6 +38,8 @@ require("git_tools").setup({})
 ```vim
 :lua require("git_tools").status()
 ```
+
+Run `:checkhealth git_tools` to check the installed dependency versions.
 
 ## Documentation
 
