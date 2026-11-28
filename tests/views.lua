@@ -47,6 +47,7 @@ wait(function()
   return view.current ~= nil
 end)
 assert(view.current.kind == "staged" and text(view.windows[1]) == "base" and text(view.windows[2]) == "index")
+assert(api.nvim_get_current_win() == view.windows[1], "Staged comparisons must initially focus the from pane")
 local function balanced()
   local widths = {}
   local column = api.nvim_win_get_position(view.panel_win)[2]
@@ -135,6 +136,7 @@ assert(
   text(view.windows[1]) == "base" and text(view.windows[2]) == "disk",
   "Revision comparison must ignore unsaved buffer"
 )
+assert(api.nvim_get_current_win() == view.windows[1], "Revision comparisons must initially focus the from pane")
 view:close()
 tools.setup({ buffer = false })
 local original_cwd = vim.fn.getcwd()
@@ -246,6 +248,7 @@ end)
 assert(#view.windows == 3 and text(view.windows[1]) == "ours" and text(view.windows[3]) == "theirs")
 balanced()
 assert(vim.wo[view.windows[2]].winbar:find("Result", 1, true))
+assert(api.nvim_get_current_win() == view.windows[2], "Conflicts must initially focus the editable result")
 for _, win in ipairs(view.windows) do
   assert(vim.wo[win].wrap, "Configured wrap applies to all merge panes")
 end
@@ -331,7 +334,9 @@ assert(vim.deep_equal(panel_lines(), { "▾ lib", "  ▾ core", "     S  a.txt",
 assert(view.current.path == "lib/core/a.txt" and view.current.kind == "staged")
 api.nvim_set_current_win(view.panel_win)
 local function panel_mapping(lhs)
-  return vim.fn.maparg(lhs, "n", false, true)
+  return api.nvim_buf_call(view.panel, function()
+    return vim.fn.maparg(lhs, "n", false, true)
+  end)
 end
 for _, lhs in ipairs({ "q", "<CR>", "<Tab>", "R" }) do
   assert(panel_mapping(lhs).buffer ~= 1, "Custom panel keys must replace defaults")
@@ -403,6 +408,7 @@ end)
 assert(panel_mapping("R").buffer ~= 1, "A false key must disable the mapping")
 assert(panel_mapping("<CR>").buffer == 1, "Omitted keys must keep their defaults")
 assert(vim.deep_equal(panel_lines(), { "No changed files. Q: close" }), "Empty panel must omit disabled shortcuts")
+assert(api.nvim_get_current_win() == view.windows[1], "An empty comparison must initially focus the from pane")
 view:close()
 
 local no_next = false

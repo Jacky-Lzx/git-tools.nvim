@@ -164,8 +164,9 @@ git_tools.compare(opts) / toggle_compare(opts)             *git-tools-compare*
     <CR> to "open" (open a file or toggle a directory), <Tab> to "next_file"
     (advance through visible files), R to "refresh", and q to "close".
     See |git-tools-compare-keymap| to customize it.
-    In diff panes, Tab advances and q closes. <leader>gp returns to the
-    panel. Diff keys follow the focused pane and restore the buffer's existing
+    Two-way diffs focus the from pane by default. In diff panes, Tab advances
+    and q closes. <leader>gp returns to the panel.
+    Diff keys follow the focused pane and restore the buffer's existing
     mappings when focus leaves it. Working buffers and unsaved edits are
     retained on close.
     wrap=true enables wrapping; Alt+Z toggles all comparison/merge panes.
