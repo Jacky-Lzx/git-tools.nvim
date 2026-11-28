@@ -342,6 +342,7 @@ assert(vim.endswith(wide, "3 files"))
 api.nvim_win_set_width(view.panel_win, panel_width)
 api.nvim_exec_autocmds("WinResized", {})
 assert(panel_mapping("o").desc == "open or fold")
+assert(panel_mapping("Q").desc == "Close Git diff view")
 local open_row = panel_mapping("o").callback
 api.nvim_win_set_cursor(view.panel_win, { 1, 0 })
 open_row()

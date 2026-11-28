@@ -23,10 +23,8 @@ local function describe_binding(binding)
       hints[#hints + 1] = actions[action].hint
     end
   end
-  binding.hint = binding.desc or table.concat(hints, " / ")
-  binding.desc = binding.desc
-    or (#binding.actions == 1 and binding.primary and actions[binding.primary].desc)
-    or "Git compare: " .. binding.hint
+  binding.hint = not binding.desc_inherited and binding.desc or table.concat(hints, " / ")
+  binding.desc = binding.desc or "Git compare: " .. binding.hint
 end
 
 local function resolve_panel(spec)

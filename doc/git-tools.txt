@@ -13,9 +13,9 @@ CONTENTS                                                           *git-tools*
 ==============================================================================
 QUICK START                                             *git-tools-quickstart*
 
-Requires Neovim 0.12+ and base-tools.nvim 0.1.x on 'runtimepath'. Git workflows
-require Git. Pickers use optional selection-tools.nvim. Delta and Lazygit
-are optional.
+Requires Neovim 0.12+ and base-tools.nvim 0.1.x (at least 0.1.3) on 'runtimepath'.
+Git workflows require Git. Pickers use optional selection-tools.nvim. Delta
+and Lazygit are optional.
 
 >lua
     require("git_tools").setup({})
