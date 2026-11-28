@@ -7,7 +7,7 @@ The examples here illustrate particular workflows.
 
 ## Installation details
 
-- Neovim 0.12+ and base-tools.nvim 0.1.x (at least 0.1.3) on `runtimepath`.
+- Neovim 0.12+ and base-tools.nvim 0.1.x (at least 0.1.4) on `runtimepath`.
 - Native Lua previews by default, with optional theme-tools.nvim palette sync.
 - Optional `delta` for ANSI rendering; unavailable or failed delta falls back
   to the native renderer.

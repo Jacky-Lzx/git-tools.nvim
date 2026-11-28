@@ -16,7 +16,8 @@
     "path:{root}/../base-tools.nvim/lua/base_tools/color.lua",
     "path:{root}/../base-tools.nvim/lua/base_tools/highlight.lua",
     "path:{root}/../base-tools.nvim/lua/base_tools/buffer.lua",
-    "path:{root}/../base-tools.nvim/lua/base_tools/footer.lua"
+    "path:{root}/../base-tools.nvim/lua/base_tools/footer.lua",
+    "path:{root}/../base-tools.nvim/lua/base_tools/view.lua"
   ],
   "cases": [
     {
@@ -715,7 +716,7 @@
   "fixtures": {
     "base-tools.nvim": {
       "repository": "Jacky-Lzx/base-tools.nvim",
-      "revision": "9f75bd78d8e9edc51086ce99d4f0cecbdc705030",
+      "revision": "be27f35a46d95a9a591472d1e917b6e83f0479f4",
       "path": "{root}/../base-tools.nvim"
     },
     "selection-tools.nvim": {

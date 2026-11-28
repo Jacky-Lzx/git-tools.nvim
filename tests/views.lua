@@ -30,7 +30,9 @@ vim.fn.writefile({ "disk" }, root .. "/a.txt")
 local working = vim.fn.bufadd(root .. "/a.txt")
 vim.fn.bufload(working)
 local function original_tab() end
+local function original_q() end
 vim.keymap.set("n", "<Tab>", original_tab, { buffer = working })
+vim.keymap.set("n", "q", original_q, { buffer = working })
 local function wait(test, message)
   assert(vim.wait(5000, test, 5), message or "View timeout")
 end
@@ -90,8 +92,12 @@ assert(vim.wo[view.windows[1]].diff and vim.wo[view.windows[2]].diff)
 assert(vim.wo[view.windows[1]].wrap and vim.wo[view.windows[2]].wrap, "Changing files retains wrap")
 api.nvim_set_current_win(view.windows[1])
 assert(tab_mapping() ~= original_tab, "The active working pane should advance files")
+assert(vim.fn.maparg("q", "n", false, true).callback ~= original_q)
 vim.cmd.tabprevious()
 assert(api.nvim_buf_call(working, tab_mapping) == original_tab, "Leaving compare must restore the working buffer's Tab")
+assert(api.nvim_buf_call(working, function()
+  return vim.fn.maparg("q", "n", false, true).callback
+end) == original_q, "Leaving Compare must restore q while its tab stays open")
 api.nvim_set_current_win(view.panel_win)
 tab_mapping()()
 wait(function()
@@ -108,7 +114,9 @@ api.nvim_buf_set_lines(actual, 0, -1, false, { "unsaved" })
 view:close()
 assert(not api.nvim_buf_is_valid(snapshot), "Closing diff must wipe the temporary snapshot")
 assert(api.nvim_buf_is_valid(actual) and vim.bo[actual].modified, "Closing diff must preserve unsaved file buffer")
-assert(vim.fn.maparg("q", "n", false, true).buffer ~= 1, "View mappings must be released")
+assert(api.nvim_buf_call(working, function()
+  return vim.fn.maparg("q", "n", false, true).callback
+end) == original_q, "Closing Compare must preserve the working buffer's original q mapping")
 assert(api.nvim_buf_call(working, tab_mapping) == original_tab, "Closing compare must preserve the prior Tab mapping")
 view = tools.compare({ cwd = root, commit = initial, wrap = true })
 wait(function()
@@ -445,20 +453,27 @@ local origin = api.nvim_get_current_tabpage()
 local editor_win = api.nvim_get_current_win()
 vim.wo[editor_win].signcolumn = "yes:2"
 local first = tools.compare({ cwd = fixture.root, from = "HEAD", to = "HEAD" })
+local duplicate, reason = tools.compare({ cwd = fixture.root })
+assert(duplicate == nil and reason == "Git compare is opening")
 wait(function()
   return first.tab ~= nil
 end)
-local second = tools.compare({ cwd = fixture.root, from = "HEAD", to = "HEAD" })
+duplicate, reason = tools.compare({ cwd = fixture.root, from = "HEAD", to = "HEAD" })
+assert(duplicate == nil and reason == "Close the existing Git compare tab before opening another")
+assert(vim.tbl_count(require("git_tools.ui.compare").active) == 1)
+api.nvim_set_current_tabpage(origin)
+assert(tools.toggle_compare({ cwd = fixture.root }) == first)
+assert(api.nvim_get_current_tabpage() == first.tab)
+tools.toggle_compare()
+assert(first.closed and not api.nvim_tabpage_is_valid(first.tab))
+assert(api.nvim_get_current_tabpage() == origin)
+
+first = tools.compare({ cwd = fixture.root, from = "HEAD", to = "HEAD" })
 wait(function()
-  return second.tab ~= nil
+  return first.tab ~= nil
 end)
 assert(tools.close_compares())
-assert(
-  first.closed
-    and second.closed
-    and not api.nvim_tabpage_is_valid(first.tab)
-    and not api.nvim_tabpage_is_valid(second.tab)
-)
+assert(first.closed and not api.nvim_tabpage_is_valid(first.tab))
 assert(api.nvim_get_current_tabpage() == origin and api.nvim_get_current_win() == editor_win)
 assert(vim.wo[editor_win].signcolumn == "yes:2")
 

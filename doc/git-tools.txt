@@ -155,6 +155,9 @@ git_tools.compare(opts) / toggle_compare(opts)             *git-tools-compare*
     the left and right revisions. With only to, from defaults to the working
     tree. commit selects its first-parent patch, including root commits.
     staged=true filters index changes; path restricts files.
+    One compare tab can be open or opening per Neovim instance. An additional
+    compare() call returns nil and a message. toggle_compare() focuses an
+    existing tab from elsewhere and closes it when called inside that tab.
         diffthis(revision)
     selects the current file. Return view:select(index), :refresh(), :close().
     The Files panel groups changes by directory. Its default keymap binds
@@ -162,7 +165,9 @@ git_tools.compare(opts) / toggle_compare(opts)             *git-tools-compare*
     (advance through visible files), R to "refresh", and q to "close".
     See |git-tools-compare-keymap| to customize it.
     In diff panes, Tab advances and q closes. <leader>gp returns to the
-    panel. Working buffers and unsaved edits are retained on close.
+    panel. Diff keys follow the focused pane and restore the buffer's existing
+    mappings when focus leaves it. Working buffers and unsaved edits are
+    retained on close.
     wrap=true enables wrapping; Alt+Z toggles all comparison/merge panes.
     setup({diff={wrap=true}}) sets the default; per-call wrap=false overrides
         it.

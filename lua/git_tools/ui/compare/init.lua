@@ -1,7 +1,7 @@
 local api = vim.api
 local scratch_buffer = require("base_tools.buffer").scratch
 local footer = require("base_tools.footer")
-local keymaps = require("base_tools.keymap")
+local tab_view = require("base_tools.view")
 local git, repository = require("git_tools.git"), require("git_tools.repository")
 local compare = require("git_tools.compare_config")
 local tree = require("git_tools.ui.compare.tree")
@@ -150,18 +150,24 @@ end
 function View:alive()
   return not self.closed and (not self.tab or api.nvim_tabpage_is_valid(self.tab))
 end
-function View:map(buf, lhs, callback, desc)
-  self.maps[buf] = self.maps[buf] or {}
-  self:unmap(buf, lhs)
-  self.maps[buf][lhs] = keymaps.install("n", lhs, callback, { buffer = buf, silent = true, desc = desc })
-end
-function View:unmap(buf, lhs)
-  local cleanup = self.maps[buf][lhs]
-  if cleanup then
-    self.maps[buf][lhs] = nil
-    cleanup()
+
+function View:failed(err)
+  git.notify(err)
+  if not self.tab then
+    self:cleanup()
   end
 end
+
+function View:can_publish()
+  if api.nvim_get_current_tabpage() == (self.tab or self.origin_tab) then
+    return true
+  end
+  if not self.tab then
+    self:cleanup()
+  end
+  return false
+end
+
 function View:next_file()
   if self.panel_items ~= self.items then
     return
@@ -173,27 +179,6 @@ function View:next_file()
     if node.index and node.index ~= self.selection_index then
       return self:select(node.index, true)
     end
-  end
-end
-function View:map_pane_tab()
-  local win = api.nvim_get_current_win()
-  if not vim.tbl_contains(self.windows or {}, win) then
-    return
-  end
-  local buf = api.nvim_win_get_buf(win)
-  if self.tab_map_buf == buf then
-    return
-  end
-  self:unmap_pane_tab()
-  self:map(buf, "<Tab>", function()
-    self:next_file()
-  end, "Show next changed file")
-  self.tab_map_buf = buf
-end
-function View:unmap_pane_tab()
-  if self.tab_map_buf then
-    self:unmap(self.tab_map_buf, "<Tab>")
-    self.tab_map_buf = nil
   end
 end
 function View:cleanup()
@@ -208,11 +193,8 @@ function View:cleanup()
   if self.selection_task then
     self.selection_task:close()
   end
-  self:unmap_pane_tab()
-  for buf, maps in pairs(self.maps) do
-    for lhs in pairs(maps) do
-      self:unmap(buf, lhs)
-    end
+  if self.view then
+    self.view:detach()
   end
   if self.panel_footer then
     self.panel_footer:close()
@@ -407,21 +389,76 @@ function View:run_panel_binding(binding)
   end
 end
 
+function View:attach_pane(win, resolve_conflict)
+  local pane = self.view:attach_window(win, { win_options = { winfixwidth = false } })
+  pane:map("n", "<Tab>", function()
+    self:next_file()
+  end, { desc = "Show next changed file", silent = true })
+  pane:map("n", "<M-z>", function()
+    self.wrap = not self.wrap
+    for _, window in ipairs(self.windows) do
+      if api.nvim_win_is_valid(window) then
+        vim.wo[window].wrap = self.wrap
+      end
+    end
+  end, { desc = "Toggle diff wrapping", silent = true })
+  pane:map("n", "q", function()
+    self:close()
+  end, { desc = "Close Git diff view", silent = true })
+  pane:map("n", "<leader>gp", function()
+    api.nvim_set_current_win(self.panel_win)
+  end, { desc = "Focus Git file list", silent = true })
+
+  if not resolve_conflict then
+    return
+  end
+  local conflict = require("git_tools.conflict")
+  for key, kind in pairs({ co = "ours", ct = "theirs", cb = "both" }) do
+    pane:map("n", key, function()
+      conflict.choose(kind, self.result)
+    end, { desc = "Choose " .. kind .. " conflict changes", silent = true })
+  end
+  pane:map("n", "]x", function()
+    conflict.nav("next")
+  end, { desc = "Next conflict", silent = true })
+  pane:map("n", "[x", function()
+    conflict.nav("prev")
+  end, { desc = "Previous conflict", silent = true })
+  pane:map("n", "S", function()
+    self:resolve()
+  end, { desc = "Save and stage resolved file", silent = true })
+  pane:map("n", "<leader>gb", function()
+    local item, result = self.current, self.result
+    M.blob(self.task, self.repo, ":1", item.path, function(err, content)
+      if err then
+        git.notify(err)
+      else
+        require("git_tools.ui").scratch(git.lines(content), "base/" .. item.path, vim.bo[result].filetype)
+      end
+    end)
+  end, { desc = "Show conflict base version", silent = true })
+end
+
 function View:layout(merge)
   if not self.tab then
     vim.cmd("tabnew")
 
     self.tab, self.panel = api.nvim_get_current_tabpage(), api.nvim_get_current_buf()
     self.panel_win = api.nvim_get_current_win()
+    self.view = tab_view.attach(self.tab, {
+      on_close = function()
+        self:cleanup()
+      end,
+    })
 
     vim.bo[self.panel].buftype = "nofile"
     vim.bo[self.panel].buflisted = false
     vim.bo[self.panel].bufhidden = "wipe"
     vim.bo[self.panel].swapfile = false
     api.nvim_buf_set_name(self.panel, "git-tools://" .. self.panel .. "/files")
-    vim.wo[self.panel_win].winfixwidth = true
 
     local panel_opts = {
+      winfixwidth = true,
       number = false,
       relativenumber = false,
       signcolumn = "no",
@@ -433,9 +470,10 @@ function View:layout(merge)
       cursorline = true,
       winbar = "%=Changed Files%=",
     }
-    for name, value in pairs(panel_opts) do
-      vim.wo[self.panel_win][name] = value
-    end
+    local panel = self.view:attach_window(self.panel_win, {
+      keymap_scope = "buffer",
+      win_options = panel_opts,
+    })
 
     require("git_tools.diff.theme").compare_panel(self.panel_win)
 
@@ -458,37 +496,11 @@ function View:layout(merge)
       end,
     })
 
-    api.nvim_create_autocmd("TabClosed", {
-      group = self.group,
-      callback = function()
-        vim.schedule(function()
-          if not api.nvim_tabpage_is_valid(self.tab) then
-            self:cleanup()
-          end
-        end)
-      end,
-    })
-
-    -- Working-tree buffers can also be used outside the comparison tab.
-    api.nvim_create_autocmd({ "BufEnter", "WinEnter" }, {
-      group = self.group,
-      callback = function()
-        self:map_pane_tab()
-      end,
-    })
-
-    api.nvim_create_autocmd({ "BufLeave", "WinLeave" }, {
-      group = self.group,
-      callback = function()
-        self:unmap_pane_tab()
-      end,
-    })
-
     local hints = {}
     for _, binding in ipairs(self.panel_keymap) do
-      self:map(self.panel, binding.lhs, function()
+      panel:map("n", binding.lhs, function()
         self:run_panel_binding(binding)
-      end, binding.desc)
+      end, { desc = binding.desc, silent = true })
 
       hints[#hints + 1] = panel_key_hint(binding.lhs, binding.hint)
     end
@@ -513,7 +525,7 @@ function View:layout(merge)
       local buf = scratch_buffer({ bufhidden = "wipe" })
       local win = api.nvim_open_win(buf, false, { win = anchor, split = "right" })
       self.windows[index] = win
-      vim.wo[win].winfixwidth = false
+      self:attach_pane(win, merge and index == 2)
       anchor = win
     end
 
@@ -564,13 +576,13 @@ local function read_panes(task, repo, panes, callback)
     end
     local pane = panes[index]
     if not pane then
-      callback(texts)
+      callback(nil, texts)
     elseif pane.file then
       read(index + 1)
     else
       M.blob(task, repo, pane.revision, pane.path, function(err, text)
         if err then
-          git.notify(err)
+          callback(err)
           return
         end
         texts[index] = text
@@ -600,11 +612,15 @@ function View:select(index, keep_focus, focus_pane)
   self.selection_index = index
   local panes, result_index = comparison_panes(self, item)
   local merge = item.kind == "conflict"
-  read_panes(task, self.repo, panes, function(texts)
+  read_panes(task, self.repo, panes, function(err, texts)
     if task.cancelled or not self:alive() then
       return
     end
-    if api.nvim_get_current_tabpage() ~= (self.tab or self.origin_tab) then
+    if err then
+      self:failed(err)
+      return
+    end
+    if not self:can_publish() then
       return
     end
     local focused = api.nvim_get_current_win()
@@ -640,51 +656,11 @@ function View:select(index, keep_focus, focus_pane)
       vim.wo[win].signcolumn = "no"
       vim.wo[win].foldcolumn = "1"
       vim.wo[win].winbar = "%#GitToolsDiffHunk# " .. bar(panes[i].title) .. "%*  %<" .. bar(item.path)
-      self:map(buffers[i], "<M-z>", function()
-        self.wrap = not self.wrap
-        for _, pane in ipairs(self.windows) do
-          if api.nvim_win_is_valid(pane) then
-            vim.wo[pane].wrap = self.wrap
-          end
-        end
-      end, "Toggle diff wrapping")
-      self:map(buffers[i], "q", function()
-        self:close()
-      end, "Close Git diff view")
-      self:map(buffers[i], "<leader>gp", function()
-        api.nvim_set_current_win(self.panel_win)
-      end, "Focus Git file list")
     end
     self.current, self.result, self.current_index = item, result, index
     local row = self:highlight_panel_selection()
     if row then
       api.nvim_win_set_cursor(self.panel_win, { row, 0 })
-    end
-    if merge then
-      local conflict = require("git_tools.conflict")
-      for key, kind in pairs({ co = "ours", ct = "theirs", cb = "both" }) do
-        self:map(result, key, function()
-          conflict.choose(kind, result)
-        end, "Choose " .. kind .. " conflict changes")
-      end
-      self:map(result, "]x", function()
-        conflict.nav("next")
-      end, "Next conflict")
-      self:map(result, "[x", function()
-        conflict.nav("prev")
-      end, "Previous conflict")
-      self:map(result, "S", function()
-        self:resolve()
-      end, "Save and stage resolved file")
-      self:map(result, "<leader>gb", function()
-        M.blob(self.task, self.repo, ":1", item.path, function(base_err, text)
-          if base_err then
-            git.notify(base_err)
-          else
-            require("git_tools.ui").scratch(git.lines(text), "base/" .. item.path, vim.bo[result].filetype)
-          end
-        end)
-      end, "Show conflict base version")
     end
     if keep_focus and api.nvim_win_is_valid(focused) then
       api.nvim_set_current_win(focused)
@@ -694,7 +670,6 @@ function View:select(index, keep_focus, focus_pane)
     end
     -- Window setup and focus callbacks have run. Verify the resulting columns.
     self:ensure_pane_order()
-    self:map_pane_tab()
     if self.opts.on_ready then
       self.opts.on_ready(self)
     end
@@ -747,11 +722,14 @@ function View:refresh()
   local task = git.task()
   self.list_task = task
   local function loaded(err, items)
-    if err then
-      git.notify(err)
+    if task.cancelled or not self:alive() then
       return
     end
-    if task.cancelled or not self:alive() then
+    if err then
+      self:failed(err)
+      return
+    end
+    if not self.tab and not self:can_publish() then
       return
     end
     self.items = items
@@ -838,15 +816,30 @@ function View:refresh()
   return true
 end
 
+local function active_view()
+  for view in pairs(M.active) do
+    if view:alive() and (view.tab or api.nvim_tabpage_is_valid(view.origin_tab)) then
+      return view
+    end
+    view:cleanup()
+  end
+end
+
 function M.open(opts)
   opts = require("git_tools.diff.window").options(opts)
   assert(not opts.from or opts.to or opts.commit, "GitTools compare requires 'to' when 'from' is set")
+  local active = active_view()
+  if active then
+    local reason = active.tab and "Close the existing Git compare tab before opening another"
+      or "Git compare is opening"
+    vim.notify(reason, vim.log.levels.INFO, { title = "Git tools" })
+    return nil, reason
+  end
   local view = setmetatable({
     opts = opts,
     panel_keymap = vim.deepcopy(compare.panel_keymap),
     wrap = opts.wrap,
     task = git.task(),
-    maps = {},
     items = {},
     collapsed = {},
     origin_tab = api.nvim_get_current_tabpage(),
@@ -923,11 +916,14 @@ function M.open(opts)
 end
 
 function M.toggle(opts)
-  for view in pairs(M.active) do
+  local view = active_view()
+  if view and view.tab then
     if view.tab == api.nvim_get_current_tabpage() then
       view:close()
       return
     end
+    api.nvim_set_current_tabpage(view.tab)
+    return view
   end
   return M.open(opts)
 end

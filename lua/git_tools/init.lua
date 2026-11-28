@@ -94,7 +94,7 @@ end
 function M._dispose()
   configured = false
 
-  for _, name in ipairs({ "buffer", "view", "lazygit", "revisions" }) do
+  for _, name in ipairs({ "buffer", "ui.compare", "lazygit", "revisions" }) do
     local module = package.loaded["git_tools." .. name]
     if module then
       module.dispose()
