@@ -161,11 +161,11 @@ git_tools.compare(opts) / toggle_compare(opts)             *git-tools-compare*
         diffthis(revision)
     selects the current file. Return view:select(index), :refresh(), :close().
     The Files panel groups changes by directory. Its default keymap binds
-    <CR> to "open" (open a file or toggle a directory), <Tab> to "next_file"
-    (advance through visible files), R to "refresh", and q to "close".
+    <CR> to "open" (open a file or toggle a directory), <Tab> to "next_file",
+    <S-Tab> to "previous_file", R to "refresh", and q to "close".
     See |git-tools-compare-keymap| to customize it.
-    Two-way diffs focus the from pane by default. In diff panes, Tab advances
-    and q closes. <leader>gp returns to the panel.
+    Two-way diffs focus the from pane by default. In diff panes, Tab advances,
+    Shift+Tab goes back, and q closes. <leader>gp returns to the panel.
     Diff keys follow the focused pane and restore the buffer's existing
     mappings when focus leaves it. Working buffers and unsaved edits are
     retained on close.
@@ -212,6 +212,7 @@ Compare panel keymap                                  *git-tools-compare-keymap*
           panel = {
             ["<CR>"] = "open",
             ["<Tab>"] = "next_file",
+            ["<S-Tab>"] = "previous_file",
             R = "refresh",
             q = "close",
             y = {

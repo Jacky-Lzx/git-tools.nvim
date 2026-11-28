@@ -50,6 +50,7 @@ assert(store:get("compare", "panel_keys") == nil)
 assert(vim.deep_equal(store:get("compare", "keymap", "panel"), {
   ["<CR>"] = "open",
   ["<Tab>"] = "next_file",
+  ["<S-Tab>"] = "previous_file",
   Q = "close",
 }))
 opts.lazygit.args[1] = "changed"
@@ -149,6 +150,9 @@ rejects(git.toggle, "buffer.signs must be boolean", "signs", "no")
 assert(buffers.config.signs == true and store:get("buffer") == false)
 assert(git.toggle("signs") == false and buffers.config.signs == false and store:get("buffer") == false)
 
+git.setup({ compare = { panel_keys = { open = "<S-tab>" } } })
+local panel = store:get("compare", "keymap", "panel")
+assert(panel["<S-tab>"] == "open" and panel["<S-Tab>"] == nil)
 git.setup()
 assert(store:get("buffer", "debounce") == 100 and store:get("compare", "keymap", "panel", "q") == "close")
 assert(store:get("buffer", "signs") == false and store:get("buffer", "numhl") == true)

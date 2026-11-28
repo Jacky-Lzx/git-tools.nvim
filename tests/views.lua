@@ -314,6 +314,7 @@ tools.setup({
           desc = "open or fold",
         },
         ["<C-n>"] = "next_file",
+        ["<C-p>"] = "previous_file",
         ["%"] = "refresh",
         y = function(ctx)
           vim.fn.setreg('"', ctx.row.path)
@@ -338,7 +339,7 @@ local function panel_mapping(lhs)
     return vim.fn.maparg(lhs, "n", false, true)
   end)
 end
-for _, lhs in ipairs({ "q", "<CR>", "<Tab>", "R" }) do
+for _, lhs in ipairs({ "q", "<CR>", "<Tab>", "<S-Tab>", "R" }) do
   assert(panel_mapping(lhs).buffer ~= 1, "Custom panel keys must replace defaults")
 end
 local function panel_footer()
@@ -354,7 +355,7 @@ assert(vim.startswith(narrow, " o: open or fold") and not narrow:find("3 files",
 api.nvim_win_set_width(view.panel_win, 100)
 api.nvim_exec_autocmds("WinResized", {})
 local wide = panel_footer()
-assert(vim.startswith(wide, " o: open or fold  <C-n>: next  %: refresh  Q: close  y: custom action"))
+assert(vim.startswith(wide, " o: open or fold  <C-n>: next  <C-p>: previous  %: refresh  Q: close  y: custom action"))
 assert(vim.endswith(wide, "3 files"))
 api.nvim_win_set_width(view.panel_win, panel_width)
 api.nvim_exec_autocmds("WinResized", {})
@@ -387,6 +388,11 @@ panel_mapping("<C-n>").callback()
 wait(function()
   return view.current.path == "root.txt"
 end)
+panel_mapping("<C-p>").callback()
+wait(function()
+  return view.current.path == "lib/core/a.txt" and view.current.kind == "unstaged"
+end, "The previous action must move backward through visible file entries")
+assert(api.nvim_get_current_win() == view.panel_win)
 fixture:write("extra.txt", { "extra" })
 panel_mapping("%").callback()
 wait(function()

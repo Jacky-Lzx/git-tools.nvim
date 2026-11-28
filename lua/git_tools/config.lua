@@ -46,7 +46,13 @@ local definition = {
       keymap = {
         fields = {
           panel = {
-            default = { ["<CR>"] = "open", ["<Tab>"] = "next_file", R = "refresh", q = "close" },
+            default = {
+              ["<CR>"] = "open",
+              ["<Tab>"] = "next_file",
+              ["<S-Tab>"] = "previous_file",
+              R = "refresh",
+              q = "close",
+            },
             replace = true,
           },
         },

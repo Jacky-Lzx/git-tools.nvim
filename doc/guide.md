@@ -251,6 +251,7 @@ width equally, including after terminal resizing. Line numbers are absolute.
 In the panel, `<CR>` opens a file diff or toggles a directory. Directories start
 expanded and retain their fold state when `R` refreshes the tree. In the panel
 or a diff pane, `<Tab>` advances through visible files and wraps at the end.
+`<S-Tab>` goes to the previous visible file and wraps at the start.
 `<leader>gp` returns to the panel and `q` closes the view. Revision/index panes
 are read-only; working panes use existing buffers and preserve unsaved changes on close. Native `]c`,
 `[c`, diff folds and `do`/`dp` remain available subject to buffer writability.

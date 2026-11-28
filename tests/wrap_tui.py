@@ -115,13 +115,21 @@ for layout in layouts:
             send("\x17h\t")  # switch back to the left diff pane and advance
             advanced = snapshot(lambda v: v.get("view", {}).get("path") == "second.lua")["view"]
             assert advanced["focus"] == 1, advanced
+            send("\x1b[Z")  # Shift+Tab from the working-tree pane
+            snapshot(lambda v: v.get("view", {}).get("path") == "src/nested/sample.lua" and v["view"]["focus"] == 1)
+            send("\x1b[Z")
+            snapshot(lambda v: v.get("view", {}).get("path") == "second.lua" and v["view"]["focus"] == 1)
             send("\x17h\t")  # move to the file panel, then wrap around to the first file
             wrapped = snapshot(lambda v: v.get("view", {}).get("path") == "src/nested/sample.lua")["view"]
             assert wrapped["focus"] == 0, wrapped
+            send("\x1b[Z")  # Shift+Tab wraps from the first file to the last
+            snapshot(lambda v: v.get("view", {}).get("path") == "second.lua" and v["view"]["focus"] == 0)
+            send("\x1b[Z")
+            snapshot(lambda v: v.get("view", {}).get("path") == "src/nested/sample.lua" and v["view"]["focus"] == 0)
             send("gg\r")  # collapse src while its file is displayed
             collapsed = snapshot(lambda v: v.get("view", {}).get("files") == ["▸ src", " W  second.lua"])["view"]
             assert collapsed["path"] == "src/nested/sample.lua" and collapsed["focus"] == 0, collapsed
-            send("\t")  # skip the collapsed directory's files
+            send("\x1b[Z")  # Shift+Tab skips files in the collapsed directory
             snapshot(lambda v: v.get("view", {}).get("path") == "second.lua")
             send("gg\r2j\r")  # expand src and open the nested file
             snapshot(lambda v: v.get("view", {}).get("path") == "src/nested/sample.lua" and v["view"]["focus"] == 1)

@@ -30,7 +30,7 @@ local function bar(text)
   return text:gsub("%%", "%%%%"):gsub("[\r\n]", " ")
 end
 
-local panel_key_labels = { ["<CR>"] = "Enter", ["<Tab>"] = "Tab" }
+local panel_key_labels = { ["<CR>"] = "Enter", ["<Tab>"] = "Tab", ["<S-Tab>"] = "Shift+Tab" }
 
 local function panel_key_hint(lhs, label)
   return (panel_key_labels[lhs] or vim.fn.strtrans(lhs)) .. ": " .. vim.fn.strtrans(label)
@@ -168,18 +168,24 @@ function View:can_publish()
   return false
 end
 
-function View:next_file()
+function View:move_file(direction)
   if self.panel_items ~= self.items then
     return
   end
   local rows = self.panel_rows
   local current = self.panel_file_rows[self.selection_index] or api.nvim_win_get_cursor(self.panel_win)[1]
   for offset = 1, #rows do
-    local node = rows[(current + offset - 1) % #rows + 1]
+    local node = rows[(current - 1 + direction * offset) % #rows + 1]
     if node.index and node.index ~= self.selection_index then
       return self:select(node.index, true)
     end
   end
+end
+function View:next_file()
+  return self:move_file(1)
+end
+function View:previous_file()
+  return self:move_file(-1)
 end
 function View:cleanup()
   if self.closed then
@@ -394,6 +400,9 @@ function View:attach_pane(win, resolve_conflict)
   pane:map("n", "<Tab>", function()
     self:next_file()
   end, { desc = "Show next changed file", silent = true })
+  pane:map("n", "<S-Tab>", function()
+    self:previous_file()
+  end, { desc = "Show previous changed file", silent = true })
   pane:map("n", "<M-z>", function()
     self.wrap = not self.wrap
     for _, window in ipairs(self.windows) do

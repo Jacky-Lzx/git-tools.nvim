@@ -5,8 +5,9 @@ local default_panel = require("git_tools.config").defaults("compare", "keymap", 
 local actions = {
   open = { order = 1, hint = "open", desc = "Open file diff or toggle folder", method = "open_panel_row" },
   next_file = { order = 2, hint = "next", desc = "Show next changed file", method = "next_file" },
-  refresh = { order = 3, hint = "refresh", desc = "Refresh Git diff view", method = "refresh" },
-  close = { order = 4, hint = "close", desc = "Close Git diff view", method = "close" },
+  previous_file = { order = 3, hint = "previous", desc = "Show previous changed file", method = "previous_file" },
+  refresh = { order = 4, hint = "refresh", desc = "Refresh Git diff view", method = "refresh" },
+  close = { order = 5, hint = "close", desc = "Close Git diff view", method = "close" },
 }
 M.actions = actions
 
@@ -35,8 +36,8 @@ local function resolve_panel(spec)
   end
 
   table.sort(bindings, function(a, b)
-    local left = a.primary and actions[a.primary].order or 5
-    local right = b.primary and actions[b.primary].order or 5
+    local left = a.primary and actions[a.primary].order or 6
+    local right = b.primary and actions[b.primary].order or 6
     if left ~= right then
       return left < right
     end
@@ -47,10 +48,11 @@ end
 
 local function legacy_panel_keymap(keys)
   local keymap = {}
+  local previous_key = "<S-Tab>"
   for default, action in pairs(default_panel) do
     local lhs = keys[action]
     if lhs == nil then
-      lhs = default
+      lhs = default ~= previous_key and default
     end
     assert(
       lhs == false or type(lhs) == "string" and lhs ~= "",
@@ -60,6 +62,16 @@ local function legacy_panel_keymap(keys)
       assert(not keymap[lhs], "compare.panel_keys: duplicate mapping " .. lhs)
       keymap[lhs] = action
     end
+  end
+  -- Legacy settings could already assign Shift+Tab to another action.
+  if keys.previous_file == nil then
+    local previous_raw = vim.keycode(previous_key)
+    for lhs in pairs(keymap) do
+      if vim.keycode(lhs) == previous_raw then
+        return keymap
+      end
+    end
+    keymap[previous_key] = "previous_file"
   end
   return keymap
 end
