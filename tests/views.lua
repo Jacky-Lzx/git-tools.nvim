@@ -67,7 +67,11 @@ for _, win in ipairs(view.windows) do
   assert(vim.wo[win].cursorlineopt == "number", "Diff panes must avoid CursorLine underlining the text area")
 end
 assert(not vim.wo[view.windows[1]].wrap and not vim.wo[view.windows[2]].wrap)
-api.nvim_set_current_win(view.windows[1])
+api.nvim_set_current_win(view.panel_win)
+api.nvim_feedkeys(vim.keycode("<CR>"), "xt", false)
+wait(function()
+  return api.nvim_get_current_win() == view.windows[1]
+end, "Opening a staged file from the panel should focus the from pane")
 local wrap_mapping = vim.fn.maparg("<M-z>", "n", false, true).callback
 wrap_mapping()
 assert(vim.wo[view.windows[1]].wrap and vim.wo[view.windows[2]].wrap, "Alt+Z toggles both panes")

@@ -341,7 +341,7 @@ function View:open_panel_row()
     api.nvim_win_set_cursor(self.panel_win, { row, 0 })
     return true
   end
-  return self:select(node.index)
+  return self:select(node.index, nil, "from")
 end
 
 local function change_snapshot(item)
@@ -581,7 +581,7 @@ local function read_panes(task, repo, panes, callback)
   read(1)
 end
 
-function View:select(index, keep_focus)
+function View:select(index, keep_focus, focus_pane)
   if not self:alive() then
     return
   end
@@ -689,7 +689,8 @@ function View:select(index, keep_focus)
     if keep_focus and api.nvim_win_is_valid(focused) then
       api.nvim_set_current_win(focused)
     else
-      api.nvim_set_current_win(self.windows[result_index])
+      local focus_index = focus_pane == "from" and not merge and 1 or result_index
+      api.nvim_set_current_win(self.windows[focus_index])
     end
     -- Window setup and focus callbacks have run. Verify the resulting columns.
     self:ensure_pane_order()
