@@ -877,6 +877,7 @@ function M.open(opts)
       end
       opts.path = relative
     end
+
     if opts.commit then
       history.resolve(view.task, repo, opts.commit, function(commit_err, sha)
         if commit_err then
@@ -925,6 +926,7 @@ function M.open(opts)
       end)
     end
   end)
+
   return view
 end
 
@@ -938,6 +940,7 @@ function M.toggle(opts)
     api.nvim_set_current_tabpage(view.tab)
     return view
   end
+
   return M.open(opts)
 end
 
