@@ -33,6 +33,8 @@ Or put this repository and `base-tools.nvim` on `runtimepath`, then call:
 require("git_tools").setup({})
 ```
 
+The installed plugin version is available through `require("git_tools.version")`.
+
 ## Usage
 
 ```vim
