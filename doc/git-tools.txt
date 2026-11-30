@@ -13,7 +13,7 @@ CONTENTS                                                           *git-tools*
 ==============================================================================
 QUICK START                                             *git-tools-quickstart*
 
-Requires Neovim 0.12+ and base-tools.nvim 0.1.x (at least 0.1.3) on 'runtimepath'.
+Requires Neovim 0.12+ and base-tools.nvim 0.1.x (at least 0.1.7) on 'runtimepath'.
 Git workflows require Git. Pickers use optional selection-tools.nvim. Delta
 and Lazygit are optional.
 
@@ -252,7 +252,9 @@ git_tools.merge(opts)                                        *git-tools-merge*
     background so later completion requests can use their results.
     Ex ranges select lines for blame/history/browse/hunk operations.
 
-    `:GitTools menu` opens the Git action menu through |vim.ui.select()|.
+    `:GitTools menu` opens the Git action menu. With selection-tools.nvim
+    0.1.1+, the menu shows command names and descriptions in separate columns.
+    The fallback uses |vim.ui.select()|.
     It offers changed files, hunks, working-tree and last-commit comparisons,
     history, branches, stash, and LazyGit. To open changed files with
     `:GitTools` alone, set `command = { default = "status" }` in setup().

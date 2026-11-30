@@ -83,6 +83,7 @@ plugin.compare = function(args)
 end
 vim.cmd("GitTools menu")
 assert(#items == 8 and items[3].id == "compare" and items[4].id == "last_commit")
+assert(items[4].name == "compare HEAD~1 HEAD")
 choose(items[3])
 assert(previous_args == "working tree")
 plugin.setup({ buffer = false, command = { default = "menu" } })

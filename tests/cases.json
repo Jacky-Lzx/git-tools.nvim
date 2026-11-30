@@ -716,12 +716,12 @@
   "fixtures": {
     "base-tools.nvim": {
       "repository": "Jacky-Lzx/base-tools.nvim",
-      "revision": "be27f35a46d95a9a591472d1e917b6e83f0479f4",
+      "revision": "dfa66c7b1f50039c21f0ef309f5df62a6bde964a",
       "path": "{root}/../base-tools.nvim"
     },
     "selection-tools.nvim": {
       "repository": "Jacky-Lzx/selection-tools.nvim",
-      "revision": "6685844c034e1cab37de786ebbc1d0e673a87196",
+      "revision": "a93d09ca3cd7e7429a12b2b0e39ba75cbe947514",
       "path": "{root}/../selection-tools.nvim"
     },
     "theme-tools.nvim": {

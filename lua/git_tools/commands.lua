@@ -103,6 +103,11 @@ function M.resolve(git, opts)
   return user_command.group("GitTools", {
     default = default or config.defaults("command", "default"),
     menu = {
+      select = function(items, opts, on_choice)
+        local ok, adapter = pcall(require, "selection_tools.command_menu")
+        local select = ok and adapter or vim.ui.select
+        return select(items, opts, on_choice)
+      end,
       items = function()
         return {
           { id = "status", label = "Changed files", run = git.status },
@@ -110,6 +115,7 @@ function M.resolve(git, opts)
           { id = "compare", label = "Compare working tree", run = git.compare },
           {
             id = "last_commit",
+            name = "compare HEAD~1 HEAD",
             label = "Compare last commit",
             run = function()
               return git.compare({ commit = "HEAD" })
