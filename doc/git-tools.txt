@@ -184,11 +184,9 @@ git_tools.compare(opts) / toggle_compare(opts)             *git-tools-compare*
 
 Compare panel keymap                                  *git-tools-compare-keymap*
 
-    `compare.keymap.panel` replaces the default normal-mode Files mappings
-    for newly opened views. Omit it to use defaults. Use {} for no mappings
-    or assign false to skip a key in a copied keymap. The older
-    `compare.panel_keys` action-to-key overrides are used when
-    `compare.keymap.panel` is omitted.
+    Set `compare.keymap.panel.bindings` to customize normal-mode Files mappings.
+    The default strategy merges by key. Assign false to remove a default
+    mapping, or select strategy = "replace" to use only the supplied bindings.
 
     Each key accepts a named action, function(ctx), or a list of them.
     Actions are tried in order. true stops the chain; false or nil tries the
@@ -209,7 +207,7 @@ Compare panel keymap                                  *git-tools-compare-keymap*
     require("git_tools").setup({
       compare = {
         keymap = {
-          panel = {
+          panel = { bindings = {
             ["<CR>"] = "open",
             ["<Tab>"] = "next_file",
             ["<S-Tab>"] = "previous_file",
@@ -225,7 +223,7 @@ Compare panel keymap                                  *git-tools-compare-keymap*
               end,
               desc = "Copy repository-relative path",
             },
-          },
+          } },
         },
       },
     })

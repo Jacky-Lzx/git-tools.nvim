@@ -47,11 +47,13 @@ local definition = {
         fields = {
           panel = {
             default = {
-              ["<CR>"] = "open",
-              ["<Tab>"] = "next_file",
-              ["<S-Tab>"] = "previous_file",
-              R = "refresh",
-              q = "close",
+              bindings = {
+                ["<CR>"] = "open",
+                ["<Tab>"] = "next_file",
+                ["<S-Tab>"] = "previous_file",
+                R = "refresh",
+                q = "close",
+              },
             },
             replace = true,
           },

@@ -295,31 +295,34 @@ tools.setup({
   compare = {
     keymap = {
       panel = {
-        Q = "close",
-        o = {
-          function(ctx)
-            assert(ctx.root == fixture.root and api.nvim_win_get_buf(ctx.win) == ctx.buf)
-            if ctx.row.kind == "directory" then
-              assert(ctx.row.item == nil and ctx.row.path == "lib")
-              assert(ctx.current.path == "lib/core/a.txt" or ctx.current.path == "root.txt")
-              return ctx.run("open")
-            end
-            assert(ctx.row.item.kind == "unstaged")
-            ctx.row.item.path = "Changed in the callback"
+        strategy = "replace",
+        bindings = {
+          Q = "close",
+          o = {
+            function(ctx)
+              assert(ctx.root == fixture.root and api.nvim_win_get_buf(ctx.win) == ctx.buf)
+              if ctx.row.kind == "directory" then
+                assert(ctx.row.item == nil and ctx.row.path == "lib")
+                assert(ctx.current.path == "lib/core/a.txt" or ctx.current.path == "root.txt")
+                return ctx.run("open")
+              end
+              assert(ctx.row.item.kind == "unstaged")
+              ctx.row.item.path = "Changed in the callback"
+            end,
+            "open",
+            function()
+              error("A handled action must stop the binding")
+            end,
+            desc = "open or fold",
+          },
+          ["<C-n>"] = "next_file",
+          ["<C-p>"] = "previous_file",
+          ["%"] = "refresh",
+          y = function(ctx)
+            vim.fn.setreg('"', ctx.row.path)
+            return true
           end,
-          "open",
-          function()
-            error("A handled action must stop the binding")
-          end,
-          desc = "open or fold",
         },
-        ["<C-n>"] = "next_file",
-        ["<C-p>"] = "previous_file",
-        ["%"] = "refresh",
-        y = function(ctx)
-          vim.fn.setreg('"', ctx.row.path)
-          return true
-        end,
       },
     },
   },
@@ -406,7 +409,7 @@ api.nvim_set_current_win(view.panel_win)
 panel_mapping("Q").callback()
 assert(view.closed, "Configured close key must close the view")
 
-tools.setup({ buffer = false, compare = { panel_keys = { close = "Q", refresh = false } } })
+tools.setup({ buffer = false, compare = { keymap = { panel = { bindings = { Q = "close", q = false, R = false } } } } })
 view = tools.compare({ cwd = fixture.root, from = "HEAD", to = "HEAD" })
 wait(function()
   return view.panel ~= nil
@@ -423,15 +426,18 @@ tools.setup({
   compare = {
     keymap = {
       panel = {
-        n = {
-          "next_file",
-          function(ctx)
-            assert(not ctx.row and not ctx.current)
-            no_next = true
-            return true
-          end,
+        strategy = "replace",
+        bindings = {
+          n = {
+            "next_file",
+            function(ctx)
+              assert(not ctx.row and not ctx.current)
+              no_next = true
+              return true
+            end,
+          },
+          q = false,
         },
-        q = false,
       },
     },
   },
@@ -443,7 +449,7 @@ end)
 panel_mapping("n").callback()
 assert(no_next, "No available file must fall through to the next action")
 assert(panel_mapping("q").buffer ~= 1 and panel_mapping("R").buffer ~= 1)
-tools.setup({ buffer = false, compare = { keymap = { panel = {} }, panel_keys = { close = "Q" } } })
+tools.setup({ buffer = false, compare = { keymap = { panel = { strategy = "replace" } } } })
 assert(panel_mapping("n").buffer == 1, "An open view must keep its mappings after repeated setup")
 view:close()
 
@@ -451,7 +457,7 @@ view = tools.compare({ cwd = fixture.root, from = "HEAD", to = "HEAD" })
 wait(function()
   return view.panel ~= nil
 end)
-assert(#api.nvim_buf_get_keymap(view.panel, "n") == 0, "An empty panel keymap must replace legacy and default mappings")
+assert(#api.nvim_buf_get_keymap(view.panel, "n") == 0, "An empty panel keymap must clear the default mappings")
 tools._dispose()
 view = tools.compare({ cwd = fixture.root, from = "HEAD", to = "HEAD" })
 wait(function()

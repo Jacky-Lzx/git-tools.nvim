@@ -1,6 +1,6 @@
 local M = {}
 
-local required_base_tools = "^0.1.7"
+local required_base_tools = "^0.1.10"
 
 function M.check()
   vim.health.start("git-tools.nvim")

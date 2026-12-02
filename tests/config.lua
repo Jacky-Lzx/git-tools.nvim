@@ -13,7 +13,7 @@ local commands, handlers = api.nvim_get_commands({}), api.nvim_get_autocmds({})
 local defaults = store:get()
 assert(defaults.buffer.signs == false and defaults.diff.wrap == false and defaults.command.default == "menu")
 assert(defaults.lazygit.width == 0.9)
-assert(defaults.compare.keymap.panel.q == "close")
+assert(defaults.compare.keymap.panel.bindings.q == "close")
 assert(not package.loaded["git_tools.commands"] and not package.loaded["git_tools.lazygit"])
 assert(not git.get_state().initialized and vim.deep_equal(api.nvim_get_commands({}), commands))
 assert(vim.deep_equal(api.nvim_get_autocmds({}), handlers))
@@ -30,7 +30,7 @@ local opts = {
   buffer = { debounce = 75, on_attach = on_attach },
   diff = { wrap = true },
   lazygit = { args = { "--example" }, env = { ["DISPLAY-NAME"] = env_value } },
-  compare = { panel_keys = { close = "Q", refresh = false } },
+  compare = { keymap = { panel = { bindings = { Q = "close", q = false, R = false } } } },
 }
 local original = vim.deepcopy(opts)
 git.setup(opts)
@@ -41,18 +41,13 @@ assert(
 local window = require("git_tools.diff.window")
 assert(window.options().wrap and not window.options({ wrap = false }).wrap)
 rejects(git.setup, "diff.wrap must be boolean", { diff = { wrap = "yes" } })
-assert(vim.deep_equal(opts, original), "Setup must retain the caller's legacy options")
+assert(vim.deep_equal(opts, original), "Setup must retain the caller's options")
 assert(store:get("buffer", "numhl") == true and store:get("buffer", "debounce") == 75)
 assert(store:get("buffer", "on_attach") == on_attach)
 assert(store:get("diff", "wrap") == true and window.options().wrap == true)
 assert(store:get("lazygit", "width") == 0.9 and store:get("lazygit", "args", 1) == "--example")
 assert(store:get("compare", "panel_keys") == nil)
-assert(vim.deep_equal(store:get("compare", "keymap", "panel"), {
-  ["<CR>"] = "open",
-  ["<Tab>"] = "next_file",
-  ["<S-Tab>"] = "previous_file",
-  Q = "close",
-}))
+assert(vim.deep_equal(store:get("compare", "keymap", "panel", "bindings"), { Q = "close", q = false, R = false }))
 opts.lazygit.args[1] = "changed"
 local args = store:get("lazygit", "args")
 args[1] = "also changed"
@@ -136,13 +131,13 @@ api.nvim_buf_delete(buf, { force = true })
 
 git.setup({
   buffer = false,
-  compare = { keymap = { panel = {} }, panel_keys = { close = "R", refresh = "R" } },
+  compare = { keymap = { panel = { strategy = "replace" } } },
   diff = false,
   lazygit = false,
 })
 assert(store:get("buffer") == false and store:get("buffer", "signs") == nil)
 assert(store:get("diff", "wrap") == false and vim.deep_equal(store:get("lazygit", "args"), {}))
-assert(vim.deep_equal(store:get("compare", "keymap", "panel"), {}))
+assert(vim.deep_equal(store:get("compare", "keymap", "panel"), { strategy = "replace" }))
 assert(#require("git_tools.compare_config").panel_keymap == 0)
 assert(#vim.fn.getcompletion("GitTools config buffer.", "cmdline", true) == 0)
 assert(git.toggle("signs", true) and store:get("buffer") == false)
@@ -150,11 +145,11 @@ rejects(git.toggle, "buffer.signs must be boolean", "signs", "no")
 assert(buffers.config.signs == true and store:get("buffer") == false)
 assert(git.toggle("signs") == false and buffers.config.signs == false and store:get("buffer") == false)
 
-git.setup({ compare = { panel_keys = { open = "<S-tab>" } } })
-local panel = store:get("compare", "keymap", "panel")
+git.setup({ compare = { keymap = { panel = { strategy = "replace", bindings = { ["<S-tab>"] = "open" } } } } })
+local panel = store:get("compare", "keymap", "panel", "bindings")
 assert(panel["<S-tab>"] == "open" and panel["<S-Tab>"] == nil)
 git.setup()
-assert(store:get("buffer", "debounce") == 100 and store:get("compare", "keymap", "panel", "q") == "close")
+assert(store:get("buffer", "debounce") == 100 and store:get("compare", "keymap", "panel", "bindings", "q") == "close")
 assert(store:get("buffer", "signs") == false and store:get("buffer", "numhl") == true)
 git.setup({ diff = { wrap = true } })
 git.toggle("signs", true)

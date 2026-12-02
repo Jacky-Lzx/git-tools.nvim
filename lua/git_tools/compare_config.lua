@@ -1,7 +1,7 @@
 local keymaps = require("base_tools.keymap")
 local M = {}
 
-local default_panel = require("git_tools.config").defaults("compare", "keymap", "panel")
+local default_panel = require("git_tools.config").defaults("compare", "keymap", "panel", "bindings")
 local actions = {
   open = { order = 1, hint = "open", desc = "Open file diff or toggle folder", method = "open_panel_row" },
   next_file = { order = 2, hint = "next", desc = "Show next changed file", method = "next_file" },
@@ -29,7 +29,12 @@ local function describe_binding(binding)
 end
 
 local function resolve_panel(spec)
-  local bindings = keymaps.resolve(spec, { name = "compare.keymap.panel", actions = actions, check_aliases = true })
+  local bindings = keymaps.resolve_config(spec, {
+    name = "compare.keymap.panel",
+    defaults = default_panel,
+    actions = actions,
+    check_aliases = true,
+  })
 
   for _, binding in ipairs(bindings) do
     describe_binding(binding)
@@ -46,61 +51,11 @@ local function resolve_panel(spec)
   return bindings
 end
 
-local function legacy_panel_keymap(keys)
-  local keymap = {}
-  local previous_key = "<S-Tab>"
-  for default, action in pairs(default_panel) do
-    local lhs = keys[action]
-    if lhs == nil then
-      lhs = default ~= previous_key and default
-    end
-    assert(
-      lhs == false or type(lhs) == "string" and lhs ~= "",
-      "compare.panel_keys." .. action .. " must be a nonempty key string or false"
-    )
-    if lhs then
-      assert(not keymap[lhs], "compare.panel_keys: duplicate mapping " .. lhs)
-      keymap[lhs] = action
-    end
-  end
-  -- Legacy settings could already assign Shift+Tab to another action.
-  if keys.previous_file == nil then
-    local previous_raw = vim.keycode(previous_key)
-    for lhs in pairs(keymap) do
-      if vim.keycode(lhs) == previous_raw then
-        return keymap
-      end
-    end
-    keymap[previous_key] = "previous_file"
-  end
-  return keymap
-end
-
-local defaults = resolve_panel(default_panel)
+local defaults = resolve_panel()
 M.panel_keymap = defaults
 
-function M.normalize(opts)
-  assert(opts == nil or type(opts) == "table", "compare options must be a table")
-  if not opts then
-    return
-  end
-  local keymap = opts.keymap
-  assert(keymap == nil or type(keymap) == "table", "compare.keymap must be a table")
-  if opts.panel_keys == nil then
-    return opts
-  end
-
-  -- Translate legacy keys before the defaults supply a panel.
-  local normalized = vim.tbl_extend("force", {}, opts)
-  normalized.panel_keys = nil
-  if not keymap or keymap.panel == nil then
-    assert(type(opts.panel_keys) == "table", "compare.panel_keys must be a table")
-    normalized.keymap = vim.tbl_extend("force", {}, keymap or {}, { panel = legacy_panel_keymap(opts.panel_keys) })
-  end
-  return normalized
-end
-
 function M.resolve(opts)
+  assert(opts.panel_keys == nil, "compare.panel_keys was removed. Use compare.keymap.panel.bindings")
   return resolve_panel(opts.keymap.panel)
 end
 

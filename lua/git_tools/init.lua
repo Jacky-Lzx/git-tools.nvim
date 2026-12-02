@@ -69,7 +69,6 @@ function M.setup(opts)
   local compare = require("git_tools.compare_config")
   local buffers = require("git_tools.buffer")
 
-  opts.compare = compare.normalize(opts.compare)
   opts.diff = opts.diff or nil
   opts.lazygit = opts.lazygit or nil
 
